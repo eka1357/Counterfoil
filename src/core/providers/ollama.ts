@@ -24,6 +24,7 @@ export class OllamaProvider implements ExtractionProvider {
         body: JSON.stringify({
           model: this.model,
           stream: false,
+          keep_alive: '10m',
           format: request.jsonSchema,
           options: { temperature: 0 },
           messages: [

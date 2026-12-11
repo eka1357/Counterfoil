@@ -3,6 +3,7 @@ import path from 'node:path';
 import {
   formatEvalMarkdown,
   formatHoldoutEvalMarkdown,
+  formatLocalEvalMarkdown,
   runEvalSuite,
   type EvalSetName,
 } from '../src/core/eval';
@@ -26,16 +27,38 @@ function loadDotEnvLocal(): Record<string, string> {
   return result;
 }
 
-function mergeHoldoutSection(existingContent: string, holdoutMd: string): string {
-  const marker = '\n## Held-out set\n';
-  const idx = existingContent.indexOf(marker);
-  const head =
-    idx !== -1
-      ? existingContent.slice(0, idx).trimEnd()
-      : existingContent.startsWith('## Held-out set')
-        ? ''
-        : existingContent.trimEnd();
-  return head ? `${head}\n\n${holdoutMd}` : holdoutMd;
+function splitEvalSections(content: string): {
+  cloudMain: string;
+  holdout: string;
+  local: string;
+} {
+  const holdoutHeading = '## Held-out set';
+  const localHeading = '## Local mode (Ollama)';
+
+  const hIdx = content.indexOf(holdoutHeading);
+  const lIdx = content.indexOf(localHeading);
+
+  const positions = [
+    hIdx !== -1 ? { key: 'holdout' as const, idx: hIdx } : null,
+    lIdx !== -1 ? { key: 'local' as const, idx: lIdx } : null,
+  ]
+    .filter((x): x is { key: 'holdout' | 'local'; idx: number } => Boolean(x))
+    .sort((a, b) => a.idx - b.idx);
+
+  const firstExtraIdx = positions[0]?.idx ?? content.length;
+  const cloudMain = content.slice(0, firstExtraIdx).trim();
+
+  let holdout = '';
+  let local = '';
+  for (let i = 0; i < positions.length; i++) {
+    const start = positions[i].idx;
+    const end = i + 1 < positions.length ? positions[i + 1].idx : content.length;
+    const slice = content.slice(start, end).trim();
+    if (positions[i].key === 'holdout') holdout = slice;
+    else local = slice;
+  }
+
+  return { cloudMain, holdout, local };
 }
 
 async function main() {
@@ -78,24 +101,25 @@ async function main() {
 
   const errorCount = report.outcomes.filter((o) => o.status === 'error').length;
   const outPath = path.resolve(process.cwd(), 'docs', 'EVAL.md');
+  const existing = fs.existsSync(outPath) ? fs.readFileSync(outPath, 'utf8') : '';
+  const sections = splitEvalSections(existing);
 
-  if (evalSet === 'holdout') {
-    const existing = fs.existsSync(outPath) ? fs.readFileSync(outPath, 'utf8') : '';
-    const holdoutMd = formatHoldoutEvalMarkdown(report);
-    fs.writeFileSync(outPath, mergeHoldoutSection(existing, holdoutMd), 'utf8');
+  if (mode === 'local') {
+    sections.local = formatLocalEvalMarkdown(report).trim();
+  } else if (evalSet === 'holdout') {
+    sections.holdout = formatHoldoutEvalMarkdown(report).trim();
   } else {
-    const existing = fs.existsSync(outPath) ? fs.readFileSync(outPath, 'utf8') : '';
-    const markerIdx = existing.indexOf('\n## Held-out set\n');
-    const existingHoldout = markerIdx !== -1 ? existing.slice(markerIdx + 1) : '';
-    const mainMd = formatEvalMarkdown(report);
-    fs.writeFileSync(
-      outPath,
-      existingHoldout ? `${mainMd}\n${existingHoldout}` : mainMd,
-      'utf8',
-    );
+    sections.cloudMain = formatEvalMarkdown(report).trim();
   }
 
-  console.log(`Wrote ${outPath} (${evalSet} section)`);
+  const combined = [sections.cloudMain, sections.holdout, sections.local]
+    .filter(Boolean)
+    .join('\n\n')
+    .concat('\n');
+
+  fs.writeFileSync(outPath, combined, 'utf8');
+
+  console.log(`Wrote ${outPath} (${mode} / ${evalSet} section)`);
   console.log(
     `Field accuracy: ${report.fieldAccuracyPct}% | Line accuracy: ${report.lineAccuracyPct}% | Caught: ${report.plantedMistakesCaught}/${report.plantedMistakesTotal} | False passes: ${report.falsePasses} | Errors: ${errorCount}/${report.totalDocs} | ${report.secondsPerDoc}s/doc`,
   );

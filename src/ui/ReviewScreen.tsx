@@ -568,6 +568,14 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({
                         ) : gf?.sourceText ? (
                           <span className={!gf.grounded && !gf.edited ? 'text-[var(--error)]' : ''}>
                             {gf.sourceText}
+                            {gf.strippedPrefix && (
+                              <span
+                                className="ml-1.5 text-[10px] text-[var(--ink-muted)]"
+                                title={`Stripped leading label "${gf.strippedPrefix}"`}
+                              >
+                                (stripped &quot;{gf.strippedPrefix}&quot;)
+                              </span>
+                            )}
                             {gf.edited && (
                               <span className="ml-1.5 text-[10px] text-[var(--accent)]">(edited)</span>
                             )}

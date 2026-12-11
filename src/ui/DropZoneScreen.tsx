@@ -97,6 +97,13 @@ export const DropZoneScreen: React.FC<DropZoneScreenProps> = ({
   const approvedCount = documents.filter(
     (d) => d.approvalStatus === 'approved' || d.approvalStatus === 'corrected',
   ).length;
+  const completedDurations = documents
+    .filter((d) => d.durationMs > 0)
+    .map((d) => d.durationMs / 1000);
+  const avgSecPerDoc =
+    completedDurations.length > 0
+      ? completedDurations.reduce((a, b) => a + b, 0) / completedDurations.length
+      : null;
 
   return (
     <div className="max-w-5xl mx-auto space-y-5">
@@ -389,6 +396,14 @@ export const DropZoneScreen: React.FC<DropZoneScreenProps> = ({
               <span className="text-[var(--review)] font-mono-tabular">
                 {pendingApprovalCount} Pending approval
               </span>
+              {avgSecPerDoc !== null && (
+                <>
+                  <span className="text-[var(--ink-muted)]">|</span>
+                  <span className="text-[var(--ink-muted)] font-mono-tabular">
+                    avg {avgSecPerDoc.toFixed(2)} s/doc
+                  </span>
+                </>
+              )}
             </div>
 
             <div className="flex items-center gap-2">
@@ -423,7 +438,7 @@ export const DropZoneScreen: React.FC<DropZoneScreenProps> = ({
                   <th className="px-4 py-2 font-medium">Check result</th>
                   <th className="px-4 py-2 font-medium">Approval</th>
                   <th className="px-4 py-2 font-medium">Notes / Flags</th>
-                  <th className="px-4 py-2 font-medium text-right">Time</th>
+                  <th className="px-4 py-2 font-medium text-right">Sec / doc</th>
                 </tr>
               </thead>
               <tbody>

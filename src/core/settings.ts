@@ -4,7 +4,7 @@ const SETTINGS_STORAGE_KEY = 'counterfoil.settings.v1';
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
 export const DEFAULT_OLLAMA_URL = 'http://localhost:11434';
-export const DEFAULT_OLLAMA_MODEL = 'qwen2.5:7b-instruct';
+export const DEFAULT_OLLAMA_MODEL = 'qwen2.5:7b';
 
 function getEnvDefault(
   key: 'GEMINI_API_KEY' | 'GEMINI_MODEL' | 'OLLAMA_URL' | 'OLLAMA_MODEL',

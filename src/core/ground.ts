@@ -11,6 +11,97 @@ export function normaliseWs(input: string): string {
   return input.replace(/\s+/g, ' ').trim();
 }
 
+export const FIELD_LABEL_SYNONYMS: Record<string, string[]> = {
+  po_number: [
+    'po no',
+    'po no.',
+    'p.o. number',
+    'p.o. no',
+    'p.o. no.',
+    'purchase order',
+    'purchase order no',
+    'purchase order no.',
+    'purchase order number',
+    'order no',
+    'order no.',
+    'order number',
+    'bestellnummer',
+  ],
+  buyer_name: ['buyer name', 'customer', 'customer name', 'bill to', 'ordered by'],
+  po_date: ['order date', 'issue date', 'date'],
+  ship_date: ['shipment date', 'delivery date', 'ex-factory date', 'ex factory date', 'liefertermin'],
+  currency: ['curr'],
+  incoterm: ['incoterms', 'terms of delivery', 'delivery terms'],
+  port_of_loading: ['loading port', 'pol', 'port of dispatch'],
+  port_of_discharge: ['discharge port', 'pod', 'destination port', 'final destination'],
+  payment_terms: ['payment', 'terms of payment', 'terms'],
+  buyer_gstin: ['gstin', 'buyer gst', 'gst no', 'gst number'],
+  total_amount: ['total', 'grand total', 'order total', 'net total', 'total value'],
+  style_code: ['style code', 'sku', 'item code', 'item no', 'article', 'article no'],
+  description: ['desc', 'item description', 'product description', 'particulars'],
+  qty: ['quantity', 'order qty', 'qnty'],
+  unit: ['uom', 'u/m', 'unit of measure'],
+  unit_price: ['price', 'rate', 'unit rate'],
+  line_amount: ['amount', 'line total', 'total', 'betrag', 'value'],
+};
+
+function pageTextContainsLabel(pages: PdfPageData[], labelLower: string): boolean {
+  const needle = `${labelLower}:`;
+  for (const p of pages) {
+    const pageLower = normaliseWs(p.text).toLowerCase();
+    if (pageLower.includes(needle) || pageLower.includes(labelLower)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Deterministically strips a leading "<label>:" prefix ONLY when the prefix matches
+ * that field's configured label (or humanized id) or a known synonym present on the page.
+ * Never strips anything else.
+ */
+export function stripLeadingFieldLabel(
+  rawText: string,
+  fieldId: string,
+  pages?: PdfPageData[],
+): { cleaned: string; strippedPrefix?: string } {
+  const trimmed = rawText.trim();
+  if (!trimmed) return { cleaned: '' };
+
+  const match = trimmed.match(/^([A-Za-z0-9 .#/&()-]+?:)\s*(.+)$/);
+  if (!match) return { cleaned: trimmed };
+
+  const prefixWithColon = normaliseWs(match[1]);
+  const remainder = match[2].trim();
+  if (!remainder) return { cleaned: trimmed };
+
+  const prefixLabel = prefixWithColon.slice(0, -1).trim().toLowerCase();
+  const allFieldDefs = [...fieldsConfig.header, ...fieldsConfig.line];
+  const def = allFieldDefs.find((f) => f.id === fieldId);
+
+  const officialLabels = new Set<string>();
+  if (def) {
+    officialLabels.add(normaliseWs(def.label).toLowerCase());
+  }
+  officialLabels.add(fieldId.replace(/_/g, ' ').toLowerCase());
+
+  if (officialLabels.has(prefixLabel)) {
+    return { cleaned: remainder, strippedPrefix: prefixWithColon };
+  }
+
+  const synonyms = new Set(
+    (FIELD_LABEL_SYNONYMS[fieldId] || []).map((s) => normaliseWs(s).toLowerCase()),
+  );
+  if (synonyms.has(prefixLabel)) {
+    if (!pages || pageTextContainsLabel(pages, prefixLabel)) {
+      return { cleaned: remainder, strippedPrefix: prefixWithColon };
+    }
+  }
+
+  return { cleaned: trimmed };
+}
+
 interface VisualLineItem {
   item: PdfTextItem;
   normText: string;
@@ -311,8 +402,8 @@ export function groundSingleField(
     rowAnchor?: { page: number; ny: number };
   },
 ): GroundedField {
-  const sourceText = params.sourceText.trim();
-  if (!sourceText) {
+  const rawInput = params.sourceText.trim();
+  if (!rawInput) {
     return {
       fieldId: params.fieldId,
       scope: params.scope,
@@ -323,6 +414,11 @@ export function groundSingleField(
     };
   }
 
+  const { cleaned: sourceText, strippedPrefix } = stripLeadingFieldLabel(
+    rawInput,
+    params.fieldId,
+    pages,
+  );
   const visualLines = buildVisualLines(pages);
   const matches = findMatchesInLines(visualLines, sourceText);
 
@@ -334,6 +430,7 @@ export function groundSingleField(
       sourceText,
       grounded: false,
       boxes: [],
+      ...(strippedPrefix ? { strippedPrefix, originalSourceText: rawInput } : {}),
     };
   }
 
@@ -357,6 +454,7 @@ export function groundSingleField(
     grounded: true,
     boxes: [chosen.box],
     page: chosen.page,
+    ...(strippedPrefix ? { strippedPrefix, originalSourceText: rawInput } : {}),
   };
 }
 
@@ -386,14 +484,16 @@ export function groundExtraction(
       continue;
     }
 
-    const matches = findMatchesInLines(visualLines, raw);
+    const { cleaned, strippedPrefix } = stripLeadingFieldLabel(raw, field.id, pages);
+    const matches = findMatchesInLines(visualLines, cleaned);
     if (matches.length === 0) {
       groundedHeader[field.id] = {
         fieldId: field.id,
         scope: 'header',
-        sourceText: raw,
+        sourceText: cleaned,
         grounded: false,
         boxes: [],
+        ...(strippedPrefix ? { strippedPrefix, originalSourceText: raw } : {}),
       };
     } else {
       const anchors = findLabelAnchors(visualLines, [field.label, field.id.replace(/_/g, ' ')]);
@@ -401,10 +501,11 @@ export function groundExtraction(
       groundedHeader[field.id] = {
         fieldId: field.id,
         scope: 'header',
-        sourceText: raw,
+        sourceText: cleaned,
         grounded: true,
         boxes: [chosen.box],
         page: chosen.page,
+        ...(strippedPrefix ? { strippedPrefix, originalSourceText: raw } : {}),
       };
     }
   }
@@ -418,10 +519,13 @@ export function groundExtraction(
     const lineObj = extraction.lines[i];
     let rowAnchor: { page: number; ny: number } | undefined;
 
-    const anchorCandidateText =
-      lineObj.style_code?.source_text?.trim() ||
-      lineObj.description?.source_text?.trim() ||
-      '';
+    const rawStyle = lineObj.style_code?.source_text?.trim();
+    const rawDesc = lineObj.description?.source_text?.trim();
+    const anchorCandidateText = rawStyle
+      ? stripLeadingFieldLabel(rawStyle, 'style_code', pages).cleaned
+      : rawDesc
+        ? stripLeadingFieldLabel(rawDesc, 'description', pages).cleaned
+        : '';
 
     if (anchorCandidateText) {
       const anchorMatches = findMatchesInLines(visualLines, anchorCandidateText);
@@ -455,15 +559,17 @@ export function groundExtraction(
         continue;
       }
 
-      const matches = findMatchesInLines(visualLines, raw);
+      const { cleaned, strippedPrefix } = stripLeadingFieldLabel(raw, field.id, pages);
+      const matches = findMatchesInLines(visualLines, cleaned);
       if (matches.length === 0) {
         lineResult[field.id] = {
           fieldId: field.id,
           scope: 'line',
           lineIndex: i,
-          sourceText: raw,
+          sourceText: cleaned,
           grounded: false,
           boxes: [],
+          ...(strippedPrefix ? { strippedPrefix, originalSourceText: raw } : {}),
         };
       } else {
         const colAnchors = findLabelAnchors(visualLines, [
@@ -485,10 +591,11 @@ export function groundExtraction(
           fieldId: field.id,
           scope: 'line',
           lineIndex: i,
-          sourceText: raw,
+          sourceText: cleaned,
           grounded: true,
           boxes: [chosen.box],
           page: chosen.page,
+          ...(strippedPrefix ? { strippedPrefix, originalSourceText: raw } : {}),
         };
       }
     }

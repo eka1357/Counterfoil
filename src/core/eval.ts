@@ -269,3 +269,38 @@ export function formatEvalMarkdown(report: EvalReport): string {
 
   return lines.join('\n') + '\n';
 }
+
+export function formatLocalEvalMarkdown(report: EvalReport): string {
+  const lines: string[] = [
+    '## Local mode (Ollama)',
+    '',
+    `_Generated automatically on ${report.ranAt} (${report.set} set, single run as is). Never hand-edit these numbers._`,
+    '',
+    '### Summary (Local mode)',
+    '',
+    '| Metric | Result |',
+    '|---|---|',
+    `| Mode | ${report.mode} |`,
+    `| Model | \`${report.model}\` |`,
+    `| Set | ${report.set} |`,
+    `| Documents evaluated | ${report.totalDocs} (${report.totalLines} line items) |`,
+    `| Field accuracy | ${report.fieldAccuracyPct.toFixed(1)}% |`,
+    `| Line-item accuracy | ${report.lineAccuracyPct.toFixed(1)}% |`,
+    `| Planted mistakes caught | ${report.plantedMistakesCaught} / ${report.plantedMistakesTotal} (missed: ${report.plantedMistakesMissed}) |`,
+    `| **False passes** (Checked with wrong value) | **${report.falsePasses}** |`,
+    `| Seconds per document | ${report.secondsPerDoc.toFixed(2)} s |`,
+    '',
+    '### Per-document breakdown (Local mode)',
+    '',
+    '| Document | Buyer | Planted mistake | Status | Fields | Lines | Flags | False passes |',
+    '|---|---|---|---|---|---|---|---|',
+  ];
+
+  for (const o of report.outcomes) {
+    lines.push(
+      `| ${o.fileName} | ${o.buyerKey} | ${o.plantedMistake || '—'} | ${o.status} | ${o.fieldsMatched}/${o.fieldsTotal} | ${o.linesMatched}/${o.linesTotal} | ${o.flags.join(', ') || '—'} | ${o.falsePassRows} |`,
+    );
+  }
+
+  return lines.join('\n') + '\n';
+}

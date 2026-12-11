@@ -615,6 +615,26 @@ export function buildAuditLog(
       extraction: d.extraction ?? null,
       flags: d.flags,
       edits: d.edits,
+      strippedPrefixes: [
+        ...Object.entries(d.groundedHeader)
+          .filter(([, gf]) => Boolean(gf.strippedPrefix))
+          .map(([k, gf]) => ({
+            fieldKey: k,
+            strippedPrefix: gf.strippedPrefix!,
+            raw: gf.originalSourceText || '',
+            cleaned: gf.sourceText,
+          })),
+        ...d.groundedLines.flatMap((line, idx) =>
+          Object.entries(line)
+            .filter(([, gf]) => Boolean(gf.strippedPrefix))
+            .map(([k, gf]) => ({
+              fieldKey: `line:${idx}:${k}`,
+              strippedPrefix: gf.strippedPrefix!,
+              raw: gf.originalSourceText || '',
+              cleaned: gf.sourceText,
+            })),
+        ),
+      ],
       approver: d.approval?.approverName ?? d.approvedBy ?? null,
       approvedAt: d.approval?.timestamp ?? d.approvedAt ?? null,
     })),

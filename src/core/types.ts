@@ -75,6 +75,7 @@ export interface GroundedField {
   notFoundReported?: boolean;
   edited?: boolean;
   originalSourceText?: string;
+  strippedPrefix?: string;
 }
 
 export interface CheckFlag {
@@ -215,6 +216,7 @@ export interface AuditDocumentEntry {
   extraction: RawExtraction | null;
   flags: CheckFlag[];
   edits: EditLogEntry[];
+  strippedPrefixes: Array<{ fieldKey: string; strippedPrefix: string; raw: string; cleaned: string }>;
   approver: string | null;
   approvedAt: string | null;
 }
