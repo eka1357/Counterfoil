@@ -7,8 +7,8 @@ import {
   extractPurchaseOrderFields,
   parseAndValidateExtraction,
 } from './extract';
-import { OllamaProvider } from './providers/ollama';
-import { RateLimitError, type ExtractionProvider } from './providers/types';
+import { OLLAMA_TIMEOUT_MS, OllamaProvider } from './providers/ollama';
+import { ProviderTimeoutError, RateLimitError, type ExtractionProvider } from './providers/types';
 import type { RawExtraction } from './types';
 
 describe('M2 pdf + extract + ground pipeline', () => {
@@ -223,6 +223,37 @@ describe('M2 pdf + extract + ground pipeline', () => {
       expect(capturedBody).not.toBeNull();
       expect((capturedBody as unknown as { keep_alive: unknown }).keep_alive).toBe('10m');
       expect((capturedBody as unknown as { options: { temperature: number } }).options.temperature).toBe(0);
+    } finally {
+      globalThis.fetch = origFetch;
+    }
+  });
+
+  it('aborts Ollama requests after timeout (default 10 minutes) without retrying', async () => {
+    expect(OLLAMA_TIMEOUT_MS).toBe(10 * 60 * 1000);
+
+    const origFetch = globalThis.fetch;
+    let calls = 0;
+    globalThis.fetch = ((_url: unknown, init?: RequestInit) => {
+      calls++;
+      return new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => {
+          const err = new Error('The operation was aborted.');
+          err.name = 'AbortError';
+          reject(err);
+        });
+      });
+    }) as typeof fetch;
+
+    try {
+      const ollama = new OllamaProvider({
+        baseUrl: 'http://localhost:11434',
+        model: 'qwen2.5:7b',
+        timeoutMs: 25,
+      });
+      await expect(extractPurchaseOrderFields(ollama, 'PO Number: HL-2701')).rejects.toBeInstanceOf(
+        ProviderTimeoutError,
+      );
+      expect(calls).toBe(1);
     } finally {
       globalThis.fetch = origFetch;
     }

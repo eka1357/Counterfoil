@@ -8,6 +8,8 @@ import {
   Table2,
   CheckSquare,
   BarChart3,
+  Menu,
+  X,
 } from 'lucide-react';
 import {
   accumulateActiveReviewMs,
@@ -69,6 +71,10 @@ export default function App() {
   const [selectedDocId, setSelectedDocId] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [progressText, setProgressText] = useState<string | null>(null);
+  const [currentProcessingFile, setCurrentProcessingFile] = useState<string | null>(null);
+  const [docStartedAtMs, setDocStartedAtMs] = useState<number | null>(null);
+  const [docElapsedSec, setDocElapsedSec] = useState<number>(0);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [batchWarning, setBatchWarning] = useState<string | null>(null);
 
   const [existingRegisterBytes, setExistingRegisterBytes] = useState<Uint8Array | null>(null);
@@ -90,6 +96,17 @@ export default function App() {
       window.removeEventListener('offline', onOffline);
     };
   }, []);
+
+  useEffect(() => {
+    if (!isProcessing || docStartedAtMs === null) {
+      setDocElapsedSec(0);
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setDocElapsedSec(Math.floor((Date.now() - docStartedAtMs) / 1000));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [isProcessing, docStartedAtMs]);
 
   const refreshCacheCount = useCallback(async () => {
     const c = await countCachedEntries();
@@ -195,6 +212,9 @@ export default function App() {
       for (let i = 0; i < capped.length; i++) {
         const item = capped[i];
         setProgressText(`Processing ${i + 1} of ${capped.length}: ${item.fileName}`);
+        setCurrentProcessingFile(item.fileName);
+        setDocStartedAtMs(Date.now());
+        setDocElapsedSec(0);
         setDocuments((prev) =>
           prev.map((d) => (d.id === item.id ? { ...d, status: 'processing' } : d)),
         );
@@ -211,6 +231,9 @@ export default function App() {
       }
 
       setProgressText(null);
+      setCurrentProcessingFile(null);
+      setDocStartedAtMs(null);
+      setDocElapsedSec(0);
       setIsProcessing(false);
       await refreshCacheCount();
     },
@@ -426,81 +449,206 @@ export default function App() {
     );
   };
 
-  const navItems: Array<{ id: TabId; label: string; icon: typeof Upload; count?: number }> = [
-    { id: 'upload', label: 'Drop POs', icon: Upload },
-    { id: 'review', label: 'Review', icon: FileText, count: documents.length || undefined },
-    { id: 'register', label: 'Register', icon: Table2 },
+  const primaryNavItems: Array<{ id: TabId; label: string; icon: typeof Upload; count?: number }> = [
+    { id: 'upload', label: '1. Drop POs', icon: Upload },
+    { id: 'review', label: '2. Review', icon: FileText, count: documents.length || undefined },
+    { id: 'register', label: '3. Register', icon: Table2 },
+  ];
+
+  const secondaryNavItems: Array<{ id: TabId; label: string; icon: typeof Upload }> = [
     { id: 'owner', label: 'Owner', icon: BarChart3 },
     { id: 'proof', label: 'Proof', icon: CheckSquare },
     { id: 'settings', label: 'Settings', icon: Settings },
   ];
 
+  const selectTab = (id: TabId) => {
+    setActiveTab(id);
+    setMobileMenuOpen(false);
+  };
+
+  const stillWorkingText =
+    isProcessing && currentProcessingFile && docElapsedSec >= 8
+      ? `Still working on ${currentProcessingFile} (${docElapsedSec}s elapsed${
+          settings.mode === 'local'
+            ? ' — local Ollama can take a few minutes per PO; 10-minute timeout'
+            : ''
+        })...`
+      : null;
+
   return (
     <div className="min-h-screen flex flex-col bg-[var(--paper)] text-[var(--ink)]">
-      <header className="bg-[var(--surface)] border-b border-[var(--rule)] px-6 h-14 flex items-center justify-between">
-        <div className="flex items-center gap-6">
-          <div className="flex items-baseline gap-2">
-            <span className="text-[18px] font-semibold tracking-tight text-[var(--ink)]">
-              Counterfoil
-            </span>
-            <span className="text-[12px] text-[var(--ink-muted)] hidden md:inline">
-              POs → checked Excel register
-            </span>
-          </div>
+      <header className="bg-[var(--surface)] border-b border-[var(--rule)] px-4 sm:px-6">
+        <div className="h-14 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-4 lg:gap-6 min-w-0">
+            <div className="flex items-baseline gap-2 shrink-0">
+              <span className="text-[18px] font-semibold tracking-tight text-[var(--ink)]">
+                Counterfoil
+              </span>
+              <span className="text-[12px] text-[var(--ink-muted)] hidden xl:inline">
+                POs → checked Excel register
+              </span>
+            </div>
 
-          <nav aria-label="Primary" className="flex items-center gap-1">
-            {navItems.map(({ id, label, icon: Icon, count }) => {
-              const active = activeTab === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => setActiveTab(id)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] font-medium rounded-[4px] ledger-transition ${
-                    active
-                      ? 'bg-[var(--accent)] text-white'
-                      : 'text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[#F3F2ED]'
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5" />
-                  <span>{label}</span>
-                  {count !== undefined && (
-                    <span
-                      className={`ml-0.5 px-1.5 py-0.2 text-[11px] font-mono-tabular rounded-[3px] ${
-                        active ? 'bg-white/20 text-white' : 'bg-[#EFECE4] text-[var(--ink)]'
+            <nav aria-label="Primary" className="hidden md:flex items-center gap-1">
+              {primaryNavItems.map(({ id, label, icon: Icon, count }) => {
+                const active = activeTab === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => selectTab(id)}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] font-medium rounded-[4px] ledger-transition ${
+                      active
+                        ? 'bg-[var(--accent)] text-white'
+                        : 'text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[#F3F2ED]'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                    <span>{label}</span>
+                    {count !== undefined && (
+                      <span
+                        className={`ml-0.5 px-1.5 py-0.2 text-[11px] font-mono-tabular rounded-[3px] ${
+                          active ? 'bg-white/20 text-white' : 'bg-[#EFECE4] text-[var(--ink)]'
+                        }`}
+                      >
+                        {count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+
+              <div className="mx-2 h-5 border-l border-[var(--rule)]" aria-hidden="true" />
+
+              <div className="flex items-center gap-1" aria-label="Reports and settings">
+                {secondaryNavItems.map(({ id, label, icon: Icon }) => {
+                  const active = activeTab === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => selectTab(id)}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] font-medium rounded-[4px] ledger-transition ${
+                        active
+                          ? 'bg-[#EFECE4] text-[var(--ink)] border border-[var(--rule)]'
+                          : 'text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[#F3F2ED]'
                       }`}
                     >
-                      {count}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </nav>
+                      <Icon className="w-3.5 h-3.5" />
+                      <span>{label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </nav>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => selectTab('settings')}
+              title="Click to switch mode or model"
+              className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 text-[12px] font-medium rounded-[4px] border ledger-transition ${
+                settings.mode === 'local'
+                  ? 'border-[var(--ok)] bg-[var(--ok-bg)] text-[var(--ok)]'
+                  : 'border-[var(--rule)] bg-[var(--paper)] text-[var(--ink)]'
+              }`}
+            >
+              {settings.mode === 'local' ? (
+                <>
+                  <WifiOff className="w-3.5 h-3.5" />
+                  <span>Local · {settings.ollamaModel}</span>
+                </>
+              ) : (
+                <>
+                  <Cloud className="w-3.5 h-3.5 text-[var(--accent)]" />
+                  <span>Cloud · {settings.geminiModel}</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              aria-expanded={mobileMenuOpen}
+              aria-label="Toggle navigation menu"
+              className="md:hidden inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[13px] font-medium border border-[var(--rule)] rounded-[4px] bg-[var(--surface)] text-[var(--ink)]"
+            >
+              {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+              <span>Menu</span>
+            </button>
+          </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setActiveTab('settings')}
-          title="Click to switch mode or model"
-          className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[12px] font-medium rounded-[4px] border ledger-transition ${
-            settings.mode === 'local'
-              ? 'border-[var(--ok)] bg-[var(--ok-bg)] text-[var(--ok)]'
-              : 'border-[var(--rule)] bg-[var(--paper)] text-[var(--ink)]'
-          }`}
-        >
-          {settings.mode === 'local' ? (
-            <>
-              <WifiOff className="w-3.5 h-3.5" />
-              <span>Local · {settings.ollamaModel}</span>
-            </>
-          ) : (
-            <>
-              <Cloud className="w-3.5 h-3.5 text-[var(--accent)]" />
-              <span>Cloud · {settings.geminiModel}</span>
-            </>
-          )}
-        </button>
+        {mobileMenuOpen && (
+          <nav
+            aria-label="Mobile navigation"
+            className="md:hidden pb-3 pt-2 border-t border-[var(--rule)] space-y-3"
+          >
+            <div>
+              <div className="text-[11px] uppercase tracking-wide text-[var(--ink-muted)] mb-1.5">
+                Workflow
+              </div>
+              <div className="grid grid-cols-1 gap-1">
+                {primaryNavItems.map(({ id, label, icon: Icon, count }) => {
+                  const active = activeTab === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => selectTab(id)}
+                      className={`w-full flex items-center justify-between px-3 py-2 text-[13px] font-medium rounded-[4px] ${
+                        active
+                          ? 'bg-[var(--accent)] text-white'
+                          : 'text-[var(--ink)] bg-[var(--paper)] hover:bg-[#EFECE4]'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <Icon className="w-4 h-4" />
+                        <span>{label}</span>
+                      </span>
+                      {count !== undefined && (
+                        <span
+                          className={`px-1.5 py-0.5 text-[11px] font-mono-tabular rounded-[3px] ${
+                            active ? 'bg-white/20 text-white' : 'bg-[#EFECE4] text-[var(--ink)]'
+                          }`}
+                        >
+                          {count}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <div className="text-[11px] uppercase tracking-wide text-[var(--ink-muted)] mb-1.5">
+                Reports &amp; setup
+              </div>
+              <div className="grid grid-cols-3 gap-1.5">
+                {secondaryNavItems.map(({ id, label, icon: Icon }) => {
+                  const active = activeTab === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => selectTab(id)}
+                      className={`flex items-center justify-center gap-1.5 px-2.5 py-2 text-[12px] font-medium rounded-[4px] border ${
+                        active
+                          ? 'bg-[#EFECE4] border-[var(--accent)] text-[var(--ink)]'
+                          : 'border-[var(--rule)] bg-[var(--surface)] text-[var(--ink-muted)]'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                      <span>{label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </nav>
+        )}
       </header>
 
       {settings.mode === 'cloud' && (
@@ -519,12 +667,12 @@ export default function App() {
             documents={documents}
             isProcessing={isProcessing}
             progressText={progressText}
+            stillWorkingText={stillWorkingText}
             registerFileName={registerFileName}
             registerLookup={registerLookup}
             batchWarning={batchWarning}
             onFilesDropped={handleFilesDropped}
             onTrySamples={handleTrySamples}
-            onGenerateSamples={generateSampleFixtures}
             onDownloadSampleRegister={handleDownloadSampleRegister}
             onClearRegister={handleClearRegister}
             onClearBatch={() => {
@@ -587,6 +735,8 @@ export default function App() {
             mode={settings.mode}
             model={settings.mode === 'local' ? settings.ollamaModel : settings.geminiModel}
             hasCloudKey={Boolean(effectiveGeminiKey)}
+            baselineMinutesPerPo={settings.baselineMinutesPerPo}
+            onGenerateSamples={generateSampleFixtures}
             onOpenSettings={() => setActiveTab('settings')}
           />
         )}

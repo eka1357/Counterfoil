@@ -17,9 +17,9 @@ export default defineConfig(({ command, mode }) => {
         }
       : {
           __DEV_GEMINI_API_KEY__: JSON.stringify(''),
-          __DEV_GEMINI_MODEL__: JSON.stringify(env.GEMINI_MODEL || ''),
-          __DEV_OLLAMA_URL__: JSON.stringify(env.OLLAMA_URL || 'http://localhost:11434'),
-          __DEV_OLLAMA_MODEL__: JSON.stringify(env.OLLAMA_MODEL || ''),
+          __DEV_GEMINI_MODEL__: JSON.stringify(''),
+          __DEV_OLLAMA_URL__: JSON.stringify('http://localhost:11434'),
+          __DEV_OLLAMA_MODEL__: JSON.stringify(''),
         },
     build: {
       target: 'es2022',

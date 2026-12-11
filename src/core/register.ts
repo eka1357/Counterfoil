@@ -18,9 +18,9 @@ import type {
 export interface RegisterRowPreview {
   docId: string;
   checkStatus: CheckStatus;
-  checkLabel: 'Checks passed' | 'Needs review' | 'Error';
+  checkLabel: 'Checks passed' | 'Needs review' | 'Needs manual entry';
   approvalStatus: ApprovalStatus;
-  approvalLabel: 'Pending approval' | 'Approved' | 'Corrected' | 'Rejected';
+  approvalLabel: 'Pending approval' | 'Approved' | 'Corrected' | 'Rejected' | 'Not approvable';
   approver: string;
   approvedAt: string;
   why: string;
@@ -223,9 +223,9 @@ function formatApprovalLabel(
   return 'Pending approval';
 }
 
-function formatCheckLabel(status: CheckStatus): 'Checks passed' | 'Needs review' | 'Error' {
+function formatCheckLabel(status: CheckStatus): 'Checks passed' | 'Needs review' | 'Needs manual entry' {
   if (status === 'checks_passed') return 'Checks passed';
-  if (status === 'error') return 'Error';
+  if (status === 'error') return 'Needs manual entry';
   return 'Needs review';
 }
 
@@ -235,7 +235,8 @@ export function buildRegisterPreviewRows(documents: DocumentResult[]): RegisterR
 
   for (const doc of documents) {
     const checkLabel = formatCheckLabel(doc.status);
-    const approvalLabel = formatApprovalLabel(doc.approvalStatus);
+    const approvalLabel: RegisterRowPreview['approvalLabel'] =
+      doc.status === 'error' ? 'Not approvable' : formatApprovalLabel(doc.approvalStatus);
     const approver = doc.approval?.approverName || '—';
     const approvedAt = doc.approval?.timestamp || '—';
 

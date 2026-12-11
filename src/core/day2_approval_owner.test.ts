@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import ExcelJS from 'exceljs';
+import { jsPDF } from 'jspdf';
 import {
   MissingApproverError,
   MissingRejectionReasonError,
@@ -14,6 +15,8 @@ import {
 import {
   aggregateWeeklySavings,
   clearOwnerReviewEvents,
+  formatWeekOfLabel,
+  formatWeekRangeShort,
   formatWeeklySavingsCsv,
   getIsoWeekStartMonday,
   loadOwnerReviewEvents,
@@ -22,8 +25,9 @@ import {
 } from './ownerStats';
 import { applyFieldEditAndRecheck, processSinglePo } from './pipeline';
 import type { ExtractionProvider } from './providers/types';
-import { appendToRegisterWorkbook, buildAuditLog } from './register';
+import { appendToRegisterWorkbook, buildAuditLog, buildRegisterPreviewRows } from './register';
 import { generateSampleFixtures, getSampleBaselineLookup } from './samples';
+import { SAVED_EVAL_SNAPSHOTS } from './savedEval';
 import type { OwnerReviewEvent } from './types';
 
 function makeOracleForSample(sampleIdx: number): ExtractionProvider {
@@ -215,6 +219,37 @@ describe('Day-2 approval gate & register enforcement', () => {
     const afterApproval = accumulateActiveReviewMs(approvedTracked, 5000);
     expect(afterApproval.activeReviewMs).toBe(20000);
   });
+
+  it('marks error rows as Needs manual entry, blocks approval, and excludes them from bulk approval and pending counts', async () => {
+    const blankDoc = new jsPDF();
+    const blankBytes = new Uint8Array(blankDoc.output('arraybuffer'));
+    const errorDoc = await processSinglePo({
+      id: 'err-1',
+      fileName: 'scanned.pdf',
+      pdfBytes: blankBytes,
+      provider: makeOracleForSample(2),
+      bypassCache: true,
+    });
+
+    expect(errorDoc.status).toBe('error');
+    expect(() => approveDocument(errorDoc, { approverName: 'Asha Rao' })).toThrow(
+      UnapprovedRowError,
+    );
+
+    const bulk = approveAllPassedChecks([errorDoc], { approverName: 'Asha Rao' });
+    expect(bulk.approvedDocsCount).toBe(0);
+    expect(bulk.documents[0].approvalStatus).toBe('pending_approval');
+
+    const part = partitionRegisterDocuments([errorDoc]);
+    expect(part.approved).toHaveLength(0);
+    expect(part.pendingCount).toBe(0);
+    expect(part.errorCount).toBe(1);
+    expect(part.errorRowsCount).toBe(1);
+
+    const preview = buildRegisterPreviewRows([errorDoc]);
+    expect(preview[0].checkLabel).toBe('Needs manual entry');
+    expect(preview[0].approvalLabel).toBe('Not approvable');
+  });
 });
 
 describe('Day-2 weekly owner hours saved maths & persistence', () => {
@@ -336,5 +371,18 @@ describe('Day-2 weekly owner hours saved maths & persistence', () => {
     expect(ws).toBeDefined();
     expect(ws?.rowCount).toBe(3); // 1 header + 2 weeks
     expect(ws?.getRow(2).getCell(9).value).toBe('0.10 hrs');
+
+    expect(formatWeekOfLabel('2026-12-07')).toBe('Week of 7 Dec 2026');
+    expect(formatWeekRangeShort('2026-12-07')).toContain('7 Dec');
+
+    const cloudMain = SAVED_EVAL_SNAPSHOTS.find((s) => s.id === 'cloud-main');
+    const cloudHoldout = SAVED_EVAL_SNAPSHOTS.find((s) => s.id === 'cloud-holdout');
+    const localMain = SAVED_EVAL_SNAPSHOTS.find((s) => s.id === 'local-main');
+    expect(cloudMain?.report.totalDocs).toBe(30);
+    expect(cloudMain?.report.falsePasses).toBe(0);
+    expect(cloudHoldout?.report.totalDocs).toBe(10);
+    expect(cloudHoldout?.report.plantedMistakesCaught).toBe(3);
+    expect(localMain?.report.totalDocs).toBe(30);
+    expect(localMain?.report.falsePasses).toBe(0);
   });
 });

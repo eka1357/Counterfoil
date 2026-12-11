@@ -201,15 +201,22 @@ export function partitionRegisterDocuments(documents: DocumentResult[]): {
   pendingRowsCount: number;
   rejectedCount: number;
   rejectedRowsCount: number;
+  errorCount: number;
+  errorRowsCount: number;
 } {
   const approved: DocumentResult[] = [];
   let pendingCount = 0;
   let pendingRowsCount = 0;
   let rejectedCount = 0;
   let rejectedRowsCount = 0;
+  let errorCount = 0;
+  let errorRowsCount = 0;
 
   for (const doc of documents) {
-    if (isApprovedForRegister(doc)) {
+    if (doc.status === 'error') {
+      errorCount += 1;
+      errorRowsCount += getDocumentRowCount(doc);
+    } else if (isApprovedForRegister(doc)) {
       approved.push(doc);
     } else if (doc.approvalStatus === 'rejected') {
       rejectedCount += 1;
@@ -226,5 +233,7 @@ export function partitionRegisterDocuments(documents: DocumentResult[]): {
     pendingRowsCount,
     rejectedCount,
     rejectedRowsCount,
+    errorCount,
+    errorRowsCount,
   };
 }

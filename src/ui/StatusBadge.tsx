@@ -38,7 +38,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, compact }) => 
         className={`inline-flex items-center gap-1 font-medium rounded-[4px] bg-[var(--error-bg)] text-[var(--error)] border border-[#F2C6C3] ${pad}`}
       >
         <XCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-        <span>Error</span>
+        <span>Needs manual entry</span>
       </span>
     );
   }
@@ -63,11 +63,22 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, compact }) => 
   );
 };
 
-export const ApprovalBadge: React.FC<{ approvalStatus: ApprovalStatus; compact?: boolean }> = ({
-  approvalStatus,
-  compact,
-}) => {
+export const ApprovalBadge: React.FC<{
+  approvalStatus: ApprovalStatus;
+  docStatus?: CheckStatus;
+  compact?: boolean;
+}> = ({ approvalStatus, docStatus, compact }) => {
   const pad = compact ? 'px-2 py-0.5 text-[11px]' : 'px-2.5 py-0.5 text-[12px]';
+
+  if (docStatus === 'error') {
+    return (
+      <span
+        className={`inline-flex items-center gap-1 font-medium rounded-[4px] bg-[#F3F2ED] text-[var(--ink-muted)] border border-[var(--rule)] ${pad}`}
+      >
+        <span>Not approvable</span>
+      </span>
+    );
+  }
 
   if (approvalStatus === 'approved' || approvalStatus === 'corrected') {
     return (

@@ -92,6 +92,33 @@ export function formatWeekLabel(mondayYmd: string): string {
   return `${mondayYmd} to ${end.toISOString().slice(0, 10)}`;
 }
 
+export function formatWeekOfLabel(mondayYmd: string): string {
+  const d = new Date(`${mondayYmd}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return `Week of ${mondayYmd}`;
+  const formatted = d.toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+  return `Week of ${formatted}`;
+}
+
+export function formatWeekRangeShort(mondayYmd: string): string {
+  const start = new Date(`${mondayYmd}T00:00:00Z`);
+  if (Number.isNaN(start.getTime())) return mondayYmd;
+  const end = new Date(start.getTime());
+  end.setUTCDate(end.getUTCDate() + 6);
+  const fmt = (dt: Date) =>
+    dt.toLocaleDateString('en-GB', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      timeZone: 'UTC',
+    });
+  return `${fmt(start)} – ${fmt(end)}`;
+}
+
 export function aggregateWeeklySavings(
   events: OwnerReviewEvent[],
   baselineMinutesPerPo: number | null,

@@ -16,6 +16,7 @@ import {
   buildAuditLog,
   buildRegisterPreviewRows,
   getRegisterColumns,
+  type RegisterColumnDef,
 } from '../core/register';
 import type { DocumentResult, OwnerReviewEvent } from '../core/types';
 
@@ -27,6 +28,55 @@ interface RegisterScreenProps {
   baselineMinutesPerPo: number | null;
   onGoToUpload: () => void;
   onOpenReview: () => void;
+}
+
+const PREVIEW_COLUMN_ORDER = [
+  'status',
+  'approval',
+  'po_number',
+  'buyer_name',
+  'po_date',
+  'ship_date',
+  'style_code',
+  'description',
+  'qty',
+  'unit',
+  'qty_pcs',
+  'unit_price',
+  'line_amount',
+  'currency',
+  'total_amount',
+  'incoterm',
+  'port_of_loading',
+  'port_of_discharge',
+  'payment_terms',
+  'buyer_gstin',
+  'why',
+  'approver',
+  'approved_at',
+  'source',
+  'processed_at',
+  'mode',
+];
+
+const MONO_KEYS = new Set([
+  'po_number',
+  'style_code',
+  'buyer_gstin',
+  'qty',
+  'qty_pcs',
+  'unit_price',
+  'line_amount',
+  'total_amount',
+]);
+
+function orderPreviewColumns(cols: RegisterColumnDef[]): RegisterColumnDef[] {
+  const rank = new Map(PREVIEW_COLUMN_ORDER.map((k, i) => [k, i]));
+  return [...cols].sort((a, b) => {
+    const ra = rank.get(a.key) ?? 999;
+    const rb = rank.get(b.key) ?? 999;
+    return ra - rb;
+  });
 }
 
 function downloadBlob(bytes: BlobPart, fileName: string, mime: string) {
@@ -51,12 +101,14 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const columns = useMemo(() => getRegisterColumns(), []);
+  const columns = useMemo(() => orderPreviewColumns(getRegisterColumns()), []);
   const previewRows = useMemo(() => buildRegisterPreviewRows(documents), [documents]);
   const partition = useMemo(() => partitionRegisterDocuments(documents), [documents]);
 
   const approvedRowsCount = previewRows.filter(
-    (r) => r.approvalStatus === 'approved' || r.approvalStatus === 'corrected',
+    (r) =>
+      r.checkStatus !== 'error' &&
+      (r.approvalStatus === 'approved' || r.approvalStatus === 'corrected'),
   ).length;
 
   const targetFileName = registerFileName
@@ -118,25 +170,39 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
       <div className="bg-[var(--surface)] border border-[var(--rule)] rounded-[4px] p-4 flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">
           <h1 className="text-[16px] font-semibold text-[var(--ink)]">
-            Register preview ({previewRows.length} total row{previewRows.length === 1 ? '' : 's'})
+            Register preview (<span className="font-mono-tabular">{previewRows.length}</span> total
+            row{previewRows.length === 1 ? '' : 's'})
           </h1>
           <p className="text-[12px] text-[var(--ink-muted)]">
-            Target workbook:{' '}
-            <span className="font-mono-tabular text-[var(--ink)]">{targetFileName}</span> ·{' '}
-            <span className="text-[var(--ok)] font-mono-tabular">
-              {approvedRowsCount} row{approvedRowsCount === 1 ? '' : 's'} approved for download
+            Target workbook: <span className="text-[var(--ink)] font-medium">{targetFileName}</span>{' '}
+            ·{' '}
+            <span className="text-[var(--ok)]">
+              <span className="font-mono-tabular">{approvedRowsCount}</span> row
+              {approvedRowsCount === 1 ? '' : 's'} approved for download
             </span>{' '}
             ·{' '}
-            <span className="text-[var(--review)] font-mono-tabular font-medium">
-              {partition.pendingRowsCount} row{partition.pendingRowsCount === 1 ? '' : 's'} (
-              {partition.pendingCount} PO{partition.pendingCount === 1 ? '' : 's'}) pending approval
+            <span className="text-[var(--review)] font-medium">
+              <span className="font-mono-tabular">{partition.pendingRowsCount}</span> row
+              {partition.pendingRowsCount === 1 ? '' : 's'} (
+              <span className="font-mono-tabular">{partition.pendingCount}</span> PO
+              {partition.pendingCount === 1 ? '' : 's'}) pending approval
             </span>
             {partition.rejectedRowsCount > 0 && (
               <>
                 {' '}
                 ·{' '}
-                <span className="text-[var(--error)] font-mono-tabular">
-                  {partition.rejectedRowsCount} rejected
+                <span className="text-[var(--error)]">
+                  <span className="font-mono-tabular">{partition.rejectedRowsCount}</span> rejected
+                </span>
+              </>
+            )}
+            {partition.errorRowsCount > 0 && (
+              <>
+                {' '}
+                ·{' '}
+                <span className="text-[var(--error)]">
+                  <span className="font-mono-tabular">{partition.errorRowsCount}</span> needs
+                  manual entry
                 </span>
               </>
             )}
@@ -150,7 +216,8 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
               onClick={onOpenReview}
               className="px-3 py-2 text-[12px] font-medium border border-[var(--rule)] rounded-[4px] bg-[var(--surface)] hover:bg-[#F3F2ED]"
             >
-              Review {partition.pendingCount} pending PO{partition.pendingCount === 1 ? '' : 's'}
+              Review <span className="font-mono-tabular">{partition.pendingCount}</span> pending PO
+              {partition.pendingCount === 1 ? '' : 's'}
             </button>
           )}
 
@@ -171,22 +238,40 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
           >
             <Download className="w-4 h-4" />
             <span>
-              {downloading
-                ? 'Building .xlsx...'
-                : `Download approved (${approvedRowsCount} row${approvedRowsCount === 1 ? '' : 's'})`}
+              {downloading ? (
+                'Building .xlsx...'
+              ) : (
+                <>
+                  Download approved (<span className="font-mono-tabular">{approvedRowsCount}</span>{' '}
+                  row{approvedRowsCount === 1 ? '' : 's'})
+                </>
+              )}
             </span>
           </button>
         </div>
       </div>
 
-      {partition.pendingRowsCount > 0 && (
+      {(partition.pendingRowsCount > 0 || partition.errorRowsCount > 0) && (
         <div className="bg-[var(--review-bg)] border border-[#E8D5A7] rounded-[4px] px-4 py-2.5 text-[13px] text-[#6E4911]">
           Nothing the AI extracts goes into the downloaded sheet until a person approves it.{' '}
-          <strong>
-            {partition.pendingRowsCount} row{partition.pendingRowsCount === 1 ? '' : 's'} still
-            pending approval
-          </strong>{' '}
-          will be excluded from the download until approved in Review.
+          {partition.pendingRowsCount > 0 && (
+            <>
+              <strong>
+                <span className="font-mono-tabular">{partition.pendingRowsCount}</span> row
+                {partition.pendingRowsCount === 1 ? '' : 's'} pending approval
+              </strong>{' '}
+              will wait until approved in Review.{' '}
+            </>
+          )}
+          {partition.errorRowsCount > 0 && (
+            <>
+              <strong>
+                <span className="font-mono-tabular">{partition.errorRowsCount}</span> row
+                {partition.errorRowsCount === 1 ? '' : 's'} needing manual entry
+              </strong>{' '}
+              are excluded and must be entered manually in Excel.
+            </>
+          )}
         </div>
       )}
 
@@ -214,73 +299,114 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
               </tr>
             </thead>
             <tbody>
-              {previewRows.map((row, idx) => (
-                <tr
-                  key={`${row.docId}-${idx}`}
-                  className={`border-b border-[var(--rule)] last:border-b-0 ${
-                    row.approvalStatus === 'pending_approval' || row.approvalStatus === 'rejected'
-                      ? 'opacity-75 bg-[#FAFAF7]'
-                      : 'hover:bg-[#F7F6F2]'
-                  }`}
-                >
-                  <td
-                    className={`px-3 py-1.5 border-r border-[var(--rule)] font-semibold ${
-                      row.checkLabel === 'Checks passed'
-                        ? 'bg-[var(--ok-bg)] text-[var(--ok)]'
-                        : 'bg-[var(--review-bg)] text-[var(--review)]'
+              {previewRows.map((row, idx) => {
+                const isExcluded =
+                  row.checkStatus === 'error' ||
+                  row.approvalStatus === 'pending_approval' ||
+                  row.approvalStatus === 'rejected';
+
+                return (
+                  <tr
+                    key={`${row.docId}-${idx}`}
+                    className={`border-b border-[var(--rule)] last:border-b-0 ${
+                      isExcluded ? 'opacity-75 bg-[#FAFAF7]' : 'hover:bg-[#F7F6F2]'
                     }`}
                   >
-                    <span className="inline-flex items-center gap-1">
-                      {row.checkLabel === 'Checks passed' ? (
-                        <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                      ) : (
-                        <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
-                      )}
-                      <span>{row.checkLabel}</span>
-                    </span>
-                  </td>
+                    {columns.map((col) => {
+                      if (col.key === 'status') {
+                        return (
+                          <td
+                            key={col.key}
+                            className={`px-3 py-1.5 border-r border-[var(--rule)] font-semibold ${
+                              row.checkLabel === 'Checks passed'
+                                ? 'bg-[var(--ok-bg)] text-[var(--ok)]'
+                                : row.checkLabel === 'Needs manual entry'
+                                  ? 'bg-[var(--error-bg)] text-[var(--error)]'
+                                  : 'bg-[var(--review-bg)] text-[var(--review)]'
+                            }`}
+                          >
+                            <span className="inline-flex items-center gap-1">
+                              {row.checkLabel === 'Checks passed' ? (
+                                <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                              ) : row.checkLabel === 'Needs manual entry' ? (
+                                <XCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                              ) : (
+                                <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
+                              )}
+                              <span>{row.checkLabel}</span>
+                            </span>
+                          </td>
+                        );
+                      }
 
-                  <td
-                    className={`px-3 py-1.5 border-r border-[var(--rule)] font-semibold ${
-                      row.approvalStatus === 'approved' || row.approvalStatus === 'corrected'
-                        ? 'bg-[var(--ok-bg)] text-[var(--ok)]'
-                        : row.approvalStatus === 'rejected'
-                          ? 'bg-[var(--error-bg)] text-[var(--error)]'
-                          : 'bg-[var(--review-bg)] text-[var(--review)]'
-                    }`}
-                  >
-                    <span className="inline-flex items-center gap-1">
-                      {row.approvalStatus === 'approved' || row.approvalStatus === 'corrected' ? (
-                        <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                      ) : row.approvalStatus === 'rejected' ? (
-                        <XCircle className="w-3.5 h-3.5" aria-hidden="true" />
-                      ) : (
-                        <Clock className="w-3.5 h-3.5" aria-hidden="true" />
-                      )}
-                      <span>{row.approvalLabel}</span>
-                    </span>
-                  </td>
+                      if (col.key === 'approval') {
+                        return (
+                          <td
+                            key={col.key}
+                            className={`px-3 py-1.5 border-r border-[var(--rule)] font-semibold ${
+                              row.checkStatus === 'error'
+                                ? 'bg-[#F3F2ED] text-[var(--ink-muted)]'
+                                : row.approvalStatus === 'approved' ||
+                                    row.approvalStatus === 'corrected'
+                                  ? 'bg-[var(--ok-bg)] text-[var(--ok)]'
+                                  : row.approvalStatus === 'rejected'
+                                    ? 'bg-[var(--error-bg)] text-[var(--error)]'
+                                    : 'bg-[var(--review-bg)] text-[var(--review)]'
+                            }`}
+                          >
+                            <span className="inline-flex items-center gap-1">
+                              {row.checkStatus === 'error' ? (
+                                <span>Not approvable</span>
+                              ) : row.approvalStatus === 'approved' ||
+                                row.approvalStatus === 'corrected' ? (
+                                <>
+                                  <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                                  <span>{row.approvalLabel}</span>
+                                </>
+                              ) : row.approvalStatus === 'rejected' ? (
+                                <>
+                                  <XCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                                  <span>{row.approvalLabel}</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Clock className="w-3.5 h-3.5" aria-hidden="true" />
+                                  <span>{row.approvalLabel}</span>
+                                </>
+                              )}
+                            </span>
+                          </td>
+                        );
+                      }
 
-                  <td className="px-3 py-1.5 border-r border-[var(--rule)]">{row.approver}</td>
-                  <td className="px-3 py-1.5 border-r border-[var(--rule)] font-mono-tabular">
-                    {row.approvedAt === '—' ? '—' : formatLocalDateTime(row.approvedAt)}
-                  </td>
-                  <td
-                    className="px-3 py-1.5 border-r border-[var(--rule)] max-w-xs truncate"
-                    title={row.why}
-                  >
-                    {row.why || '—'}
-                  </td>
-                  {columns
-                    .filter(
-                      (c) =>
-                        c.key !== 'status' &&
-                        c.key !== 'approval' &&
-                        c.key !== 'approver' &&
-                        c.key !== 'approved_at' &&
-                        c.key !== 'why',
-                    )
-                    .map((col) => {
+                      if (col.key === 'approver') {
+                        return (
+                          <td key={col.key} className="px-3 py-1.5 border-r border-[var(--rule)]">
+                            {row.approver}
+                          </td>
+                        );
+                      }
+
+                      if (col.key === 'approved_at') {
+                        return (
+                          <td key={col.key} className="px-3 py-1.5 border-r border-[var(--rule)]">
+                            {row.approvedAt === '—' ? '—' : formatLocalDateTime(row.approvedAt)}
+                          </td>
+                        );
+                      }
+
+                      if (col.key === 'why') {
+                        return (
+                          <td
+                            key={col.key}
+                            className="px-3 py-1.5 border-r border-[var(--rule)] max-w-xs truncate"
+                            title={row.why}
+                          >
+                            {row.why || '—'}
+                          </td>
+                        );
+                      }
+
                       const val = row.values[col.key];
                       const display =
                         val === '' || val === undefined
@@ -288,19 +414,23 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
                           : col.key === 'processed_at'
                             ? formatLocalDateTime(String(val))
                             : String(val);
+
+                      const useMono = col.isNumeric || MONO_KEYS.has(col.key);
+
                       return (
                         <td
                           key={col.key}
-                          className={`px-3 py-1.5 border-r border-[var(--rule)] last:border-r-0 font-mono-tabular ${
-                            col.isNumeric ? 'text-right' : ''
-                          }`}
+                          className={`px-3 py-1.5 border-r border-[var(--rule)] last:border-r-0 ${
+                            useMono ? 'font-mono-tabular' : ''
+                          } ${col.isNumeric ? 'text-right' : ''}`}
                         >
                           {display}
                         </td>
                       );
                     })}
-                </tr>
-              ))}
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

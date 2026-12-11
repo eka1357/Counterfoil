@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { fieldsConfig, type FieldDefinition } from '../config';
 import type { RawExtraction, RawFieldValue } from './types';
-import { isRateLimitError, type ExtractionProvider } from './providers/types';
+import { isRateLimitError, isTimeoutError, type ExtractionProvider } from './providers/types';
 
 const SourceTextObjectSchema = z.object({
   source_text: z.string(),
@@ -170,7 +170,7 @@ export async function extractPurchaseOrderFields(
       return parseAndValidateExtraction(raw);
     } catch (err) {
       lastError = err;
-      if (isRateLimitError(err)) {
+      if (isRateLimitError(err) || isTimeoutError(err)) {
         throw err;
       }
     }

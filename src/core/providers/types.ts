@@ -19,6 +19,22 @@ export class RateLimitError extends Error {
   }
 }
 
+export class ProviderTimeoutError extends Error {
+  constructor(message = 'Provider request timed out') {
+    super(message);
+    this.name = 'ProviderTimeoutError';
+  }
+}
+
+export function isTimeoutError(err: unknown): boolean {
+  if (err instanceof ProviderTimeoutError) return true;
+  if (typeof err === 'object' && err !== null) {
+    const name = (err as { name?: string }).name || '';
+    if (name === 'ProviderTimeoutError' || name === 'AbortError') return true;
+  }
+  return false;
+}
+
 export function isRateLimitError(err: unknown): boolean {
   if (err instanceof RateLimitError) return true;
   if (typeof err === 'object' && err !== null) {

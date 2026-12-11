@@ -144,6 +144,25 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({
     [documents],
   );
 
+  const needsLookQueueCount = useMemo(
+    () =>
+      documents.filter(
+        (d) => d.status === 'needs_review' && d.approvalStatus === 'pending_approval',
+      ).length,
+    [documents],
+  );
+
+  const nextNeedsLookDoc = useMemo(() => {
+    if (documents.length === 0 || currentIdx < 0) return undefined;
+    for (let offset = 1; offset < documents.length; offset++) {
+      const candidate = documents[(currentIdx + offset) % documents.length];
+      if (candidate.status === 'needs_review' && candidate.approvalStatus === 'pending_approval') {
+        return candidate;
+      }
+    }
+    return undefined;
+  }, [documents, currentIdx]);
+
   const startEditForKey = (fieldKey: string) => {
     if (!doc) return;
     if (fieldKey.startsWith('line:')) {
@@ -346,17 +365,33 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({
             aria-label="Select purchase order"
             value={doc.id}
             onChange={(e) => onSelectDoc(e.target.value)}
-            className="text-[13px] font-mono-tabular border border-[var(--rule)] rounded-[4px] px-2.5 py-1 bg-[var(--surface)] max-w-xs"
+            className="text-[13px] border border-[var(--rule)] rounded-[4px] px-2.5 py-1 bg-[var(--surface)] max-w-xs"
           >
             {documents.map((d, i) => (
               <option key={d.id} value={d.id}>
-                {i + 1}/{documents.length} · {d.fileName} ({d.approvalStatus.replace('_', ' ')})
+                {i + 1}/{documents.length} · {d.fileName} (
+                {d.status === 'error'
+                  ? 'needs manual entry'
+                  : d.approvalStatus.replace('_', ' ')}
+                )
               </option>
             ))}
           </select>
 
           <StatusBadge status={doc.status} />
-          <ApprovalBadge approvalStatus={doc.approvalStatus} />
+          <ApprovalBadge approvalStatus={doc.approvalStatus} docStatus={doc.status} />
+
+          {nextNeedsLookDoc && (
+            <button
+              type="button"
+              onClick={() => onSelectDoc(nextNeedsLookDoc.id)}
+              className="inline-flex items-center gap-1 px-2.5 py-1 text-[12px] font-medium border border-[#E8D5A7] bg-[var(--review-bg)] text-[#6E4911] rounded-[4px] hover:border-[var(--review)] ledger-transition"
+            >
+              <span>Next that needs a look</span>
+              <span className="font-mono-tabular">({needsLookQueueCount})</span>
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          )}
 
           {doc.rateLimitedNotice && (
             <span className="text-[12px] text-[var(--review)] bg-[var(--review-bg)] px-2 py-0.5 rounded-[4px] border border-[#E8D5A7]">
@@ -478,7 +513,7 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({
                   {doc.approval.action}
                 </span>
                 by <span className="font-medium">{doc.approval.approverName}</span> at{' '}
-                <span className="font-mono-tabular">{formatLocalDateTime(doc.approval.timestamp)}</span>
+                <span>{formatLocalDateTime(doc.approval.timestamp)}</span>
                 {doc.approval.reason && (
                   <span className="block text-[var(--error)] mt-0.5">
                     Reason: {doc.approval.reason}
@@ -493,9 +528,13 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({
 
           {/* Error banner for broken doc */}
           {doc.status === 'error' && (
-            <div className="bg-[var(--error-bg)] border border-[#F2C6C3] rounded-[4px] p-4 text-[13px] text-[var(--error)]">
-              <div className="font-semibold mb-1">Could not extract this PO</div>
+            <div className="bg-[var(--error-bg)] border border-[#F2C6C3] rounded-[4px] p-4 text-[13px] text-[var(--error)] space-y-1">
+              <div className="font-semibold">Needs manual entry</div>
               <p>{doc.errorMessage}</p>
+              <p className="text-[12px]">
+                This PO cannot be approved here and is excluded from bulk approval and the Excel
+                register download. Enter it manually in Excel.
+              </p>
             </div>
           )}
 
@@ -573,7 +612,7 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({
             <div className="px-4 py-2.5 border-b border-[var(--rule)] bg-[#F7F6F2] flex items-center justify-between">
               <h2 className="text-[14px] font-semibold">Header fields</h2>
               {buyerProfile && (
-                <span className="text-[12px] text-[var(--ink-muted)] font-mono-tabular">
+                <span className="text-[12px] text-[var(--ink-muted)]">
                   Locale: {buyerProfile.country} · {buyerProfile.date_order} · {buyerProfile.decimal} decimal
                 </span>
               )}
@@ -666,10 +705,14 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({
                           <span className="text-[var(--ink-muted)] italic">Not on page</span>
                         )}
                       </td>
-                      <td className="px-3 py-1.5 font-mono-tabular text-[12px] text-[var(--ink-muted)]">
+                      <td
+                        className={`px-3 py-1.5 text-[12px] text-[var(--ink-muted)] ${
+                          def.type === 'number' ? 'font-mono-tabular' : ''
+                        }`}
+                      >
                         {savedAs}
                       </td>
-                      <td className="px-3 py-1.5 font-mono-tabular text-[12px] text-[var(--ink-muted)]">
+                      <td className="px-3 py-1.5 text-[12px] text-[var(--ink-muted)]">
                         {gf?.grounded && gf.page ? `p.${gf.page}` : gf?.sourceText ? 'Unmatched' : '—'}
                       </td>
                       <td className="px-3 py-1.5 text-right" onClick={(e) => e.stopPropagation()}>
