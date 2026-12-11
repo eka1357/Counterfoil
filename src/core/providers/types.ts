@@ -26,6 +26,23 @@ export class ProviderTimeoutError extends Error {
   }
 }
 
+export class ProviderConfigError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ProviderConfigError';
+  }
+}
+
+export function isNonRetryableProviderError(err: unknown): boolean {
+  if (isRateLimitError(err) || isTimeoutError(err)) return true;
+  if (err instanceof ProviderConfigError) return true;
+  if (typeof err === 'object' && err !== null) {
+    const name = (err as { name?: string }).name || '';
+    if (name === 'ProviderConfigError') return true;
+  }
+  return false;
+}
+
 export function isTimeoutError(err: unknown): boolean {
   if (err instanceof ProviderTimeoutError) return true;
   if (typeof err === 'object' && err !== null) {

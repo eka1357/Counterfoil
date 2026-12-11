@@ -1,5 +1,6 @@
 import { GoogleGenAI } from '@google/genai';
-import { RateLimitError, isRateLimitError, type ExtractRequest, type ExtractionProvider } from './types';
+import { toMappedProviderError } from './errors';
+import { ProviderConfigError, type ExtractRequest, type ExtractionProvider } from './types';
 
 export class GeminiProvider implements ExtractionProvider {
   readonly mode = 'cloud' as const;
@@ -13,12 +14,14 @@ export class GeminiProvider implements ExtractionProvider {
 
   async extract(request: ExtractRequest): Promise<unknown> {
     if (!this.apiKey) {
-      throw new Error(
-        'Gemini API key is not configured. Add GEMINI_API_KEY to .env.local, enter it in Settings, or switch to Local mode.',
+      throw new ProviderConfigError(
+        'Cloud mode needs a Gemini API key. Add one in Settings, or switch to Local mode.',
       );
     }
     if (!this.model) {
-      throw new Error('Gemini model name is empty. Set a model name in Settings.');
+      throw new ProviderConfigError(
+        'Cloud model name is blank. Choose a Gemini Flash model in Settings.',
+      );
     }
 
     const ai = new GoogleGenAI({ apiKey: this.apiKey });
@@ -41,12 +44,7 @@ export class GeminiProvider implements ExtractionProvider {
       }
       return JSON.parse(text);
     } catch (err) {
-      if (isRateLimitError(err)) {
-        throw new RateLimitError(
-          err instanceof Error ? err.message : 'Gemini API rate limit exceeded (429).',
-        );
-      }
-      throw err;
+      throw toMappedProviderError(err, { mode: 'cloud', model: this.model });
     }
   }
 }

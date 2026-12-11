@@ -10,7 +10,11 @@ _Last updated: 11 Dec 2026_
   - Enforced mandatory human approval gate in `src/core/approval.ts` & `src/core/register.ts` (`UnapprovedRowError` on unapproved/rejected rows, required Approver name in Settings, Approve / Correct then approve / Reject with reason / Approve all rows that passed checks, approved-only Excel download + pending counts).
   - Added weekly owner hours-saved tracking (`src/core/ownerStats.ts`, persisted in IndexedDB, **Owner** tab grouped by ISO Monday week, `"Weekly savings"` Excel worksheet, CSV export, `"Needs baseline, not calculated"` when stopwatch baseline is unset).
   - Updated `DEFAULT_GEMINI_MODEL` to `gemini-3.5-flash-lite` after live API returned 404 on `gemini-2.5-flash` for new users.
-  - **Tests**: 18 → 23 → 27 → 28 → **30 tests** passing across 6 files (`npx vitest run --configLoader native`) + `npx tsc --noEmit` (0 errors) + `npx vite build` passing + end-to-end browser verification via `agent-browser` (desktop & mobile, 0 console/page errors).
+  - **Tests**: 18 → 23 → 27 → 28 → 30 → **31 tests** passing across 6 files (`npx vitest run --configLoader native`) + `npx tsc --noEmit` (0 errors) + `npx vite build` passing + end-to-end browser verification via `agent-browser` (desktop & mobile, 0 console/page errors).
+  - **Baseline wiring, grouped notes & plain-English provider errors**:
+    - Wired `checksConfig.time.manual_minutes_per_po` + `_note` as the shipped default baseline (still `null` until stopwatch measurement `X` is supplied), with Settings override & reset and note display on Owner/Proof.
+    - Added `groupCheckNotes` (`2 lines converted from dozens: 20 DZ = 240 PCS, 30 DZ = 360 PCS`), 2-line wrap on batch Notes (`line-clamp-2`), and non-truncated document selector in Review.
+    - Added plain-English provider error mapping (`src/core/providers/errors.ts`, `ProviderConfigError`, `isNonRetryableProviderError`) for missing/invalid Gemini keys, retired/missing models, rate limits, timeouts, offline/Ollama CORS errors, 5xx outages, and unreadable AI JSON.
   - **UX & robustness polish (A4–A6, B7–B14)**:
     - **A4**: Error rows labeled `Needs manual entry`, non-approvable, excluded from bulk approval and `pendingCount` (`partitionRegisterDocuments` splits out `errorCount`/`errorRowsCount`).
     - **A5**: Single editable manual baseline in Settings; read-only in Owner and Proof with link to Settings.

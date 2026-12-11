@@ -7,8 +7,14 @@ import {
   extractPurchaseOrderFields,
   parseAndValidateExtraction,
 } from './extract';
+import { formatProviderErrorMessage } from './providers/errors';
 import { OLLAMA_TIMEOUT_MS, OllamaProvider } from './providers/ollama';
-import { ProviderTimeoutError, RateLimitError, type ExtractionProvider } from './providers/types';
+import {
+  ProviderConfigError,
+  ProviderTimeoutError,
+  RateLimitError,
+  type ExtractionProvider,
+} from './providers/types';
 import type { RawExtraction } from './types';
 
 describe('M2 pdf + extract + ground pipeline', () => {
@@ -257,5 +263,53 @@ describe('M2 pdf + extract + ground pipeline', () => {
     } finally {
       globalThis.fetch = origFetch;
     }
+  });
+
+  it('maps technical Gemini and Ollama errors into plain-English ops messages and skips futile retries on config errors', async () => {
+    expect(
+      formatProviderErrorMessage(
+        new Error(
+          '{"error":{"code":404,"message":"This model models/gemini-2.5-flash is no longer available to new users","status":"NOT_FOUND"}}',
+        ),
+        { mode: 'cloud', model: 'gemini-2.5-flash' },
+      ).message,
+    ).toContain('gemini-3.5-flash-lite');
+
+    expect(
+      formatProviderErrorMessage(new Error('API_KEY_INVALID'), {
+        mode: 'cloud',
+        model: 'gemini-3.5-flash-lite',
+      }).message,
+    ).toContain('Gemini API key was rejected');
+
+    expect(
+      formatProviderErrorMessage(new Error('Ollama returned HTTP 404: model "qwen2.5:7b" not found'), {
+        mode: 'local',
+        model: 'qwen2.5:7b',
+      }).message,
+    ).toContain('ollama pull qwen2.5:7b');
+
+    expect(
+      formatProviderErrorMessage(new TypeError('Failed to fetch'), {
+        mode: 'local',
+        model: 'qwen2.5:7b',
+        baseUrl: 'http://localhost:11434',
+        origin: 'http://localhost:5173',
+      }).message,
+    ).toContain('OLLAMA_ORIGINS=http://localhost:5173');
+
+    let calls = 0;
+    const missingKeyProvider: ExtractionProvider = {
+      mode: 'cloud',
+      model: 'gemini-3.5-flash-lite',
+      async extract() {
+        calls++;
+        throw new ProviderConfigError('Cloud mode needs a Gemini API key.');
+      },
+    };
+    await expect(extractPurchaseOrderFields(missingKeyProvider, 'PO')).rejects.toBeInstanceOf(
+      ProviderConfigError,
+    );
+    expect(calls).toBe(1);
   });
 });

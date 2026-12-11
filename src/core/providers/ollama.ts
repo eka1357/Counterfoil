@@ -1,4 +1,10 @@
-import { ProviderTimeoutError, type ExtractRequest, type ExtractionProvider } from './types';
+import { toMappedProviderError } from './errors';
+import {
+  ProviderConfigError,
+  ProviderTimeoutError,
+  type ExtractRequest,
+  type ExtractionProvider,
+} from './types';
 
 export const OLLAMA_TIMEOUT_MS = 10 * 60 * 1000; // 10 minutes
 
@@ -19,7 +25,9 @@ export class OllamaProvider implements ExtractionProvider {
 
   async extract(request: ExtractRequest): Promise<unknown> {
     if (!this.model) {
-      throw new Error('Ollama model name is empty. Set a model name in Settings.');
+      throw new ProviderConfigError(
+        'Local model name is blank. Enter an installed Ollama model in Settings.',
+      );
     }
 
     const url = `${this.baseUrl}/api/chat`;
@@ -52,22 +60,24 @@ export class OllamaProvider implements ExtractionProvider {
       if (timedOut || (err instanceof Error && err.name === 'AbortError')) {
         const mins = Math.max(1, Math.round(this.timeoutMs / 60000));
         throw new ProviderTimeoutError(
-          `Ollama timed out after ${mins} minute${mins === 1 ? '' : 's'}. Flagged for manual entry; try a smaller local model or enter manually.`,
+          `Local AI took longer than ${mins} minute${mins === 1 ? '' : 's'} on this PO and stopped. Flagged for manual entry — try a smaller model in Settings or enter manually.`,
         );
       }
-      const origin =
-        typeof window !== 'undefined' ? window.location.origin : 'http://localhost:5173';
-      const detail = err instanceof Error ? err.message : String(err);
-      throw new Error(
-        `Could not reach Ollama at ${this.baseUrl} (${detail}). Ensure Ollama is running and OLLAMA_ORIGINS=${origin} is set.`,
-      );
+      throw toMappedProviderError(err, {
+        mode: 'local',
+        model: this.model,
+        baseUrl: this.baseUrl,
+      });
     } finally {
       clearTimeout(timer);
     }
 
     if (!res.ok) {
       const body = await res.text().catch(() => '');
-      throw new Error(`Ollama returned HTTP ${res.status}: ${body || res.statusText}`);
+      throw toMappedProviderError(
+        new Error(`Ollama returned HTTP ${res.status}: ${body || res.statusText}`),
+        { mode: 'local', model: this.model, baseUrl: this.baseUrl },
+      );
     }
 
     const data = (await res.json()) as {
@@ -76,9 +86,21 @@ export class OllamaProvider implements ExtractionProvider {
     };
     const content = data.message?.content ?? data.response;
     if (!content || !content.trim()) {
-      throw new Error('Ollama returned an empty response.');
+      throw toMappedProviderError(new Error('Ollama returned an empty response.'), {
+        mode: 'local',
+        model: this.model,
+        baseUrl: this.baseUrl,
+      });
     }
 
-    return JSON.parse(content);
+    try {
+      return JSON.parse(content);
+    } catch (err) {
+      throw toMappedProviderError(err, {
+        mode: 'local',
+        model: this.model,
+        baseUrl: this.baseUrl,
+      });
+    }
   }
 }

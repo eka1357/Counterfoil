@@ -1,7 +1,13 @@
 import { z } from 'zod';
 import { fieldsConfig, type FieldDefinition } from '../config';
 import type { RawExtraction, RawFieldValue } from './types';
-import { isRateLimitError, isTimeoutError, type ExtractionProvider } from './providers/types';
+import { formatProviderErrorMessage } from './providers/errors';
+import {
+  isNonRetryableProviderError,
+  isRateLimitError,
+  isTimeoutError,
+  type ExtractionProvider,
+} from './providers/types';
 
 const SourceTextObjectSchema = z.object({
   source_text: z.string(),
@@ -170,12 +176,15 @@ export async function extractPurchaseOrderFields(
       return parseAndValidateExtraction(raw);
     } catch (err) {
       lastError = err;
-      if (isRateLimitError(err) || isTimeoutError(err)) {
+      if (isRateLimitError(err) || isTimeoutError(err) || isNonRetryableProviderError(err)) {
         throw err;
       }
     }
   }
 
-  const reason = lastError instanceof Error ? lastError.message : String(lastError);
-  throw new Error(`Extraction failed after retry: ${reason}`);
+  const mapped = formatProviderErrorMessage(lastError, {
+    mode: provider.mode,
+    model: provider.model,
+  });
+  throw new Error(`Extraction failed after retry: ${mapped.message}`);
 }
