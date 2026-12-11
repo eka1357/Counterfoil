@@ -1,0 +1,24 @@
+{
+  "header": [
+    { "id": "po_number", "label": "PO Number", "required": true, "type": "text", "hint": "Purchase order number" },
+    { "id": "buyer_name", "label": "Buyer", "required": true, "type": "text", "hint": "Company placing the order" },
+    { "id": "po_date", "label": "PO Date", "required": true, "type": "date", "hint": "Date the PO was issued" },
+    { "id": "ship_date", "label": "Ship Date", "required": true, "type": "date", "hint": "Ex-factory or shipment date" },
+    { "id": "currency", "label": "Currency", "required": true, "type": "text", "hint": "Currency code or symbol" },
+    { "id": "incoterm", "label": "Incoterm", "required": false, "type": "text", "hint": "FOB, CIF, EXW, etc." },
+    { "id": "port_of_loading", "label": "Port of Loading", "required": false, "type": "text", "hint": "Indian port goods ship from" },
+    { "id": "port_of_discharge", "label": "Port of Discharge", "required": false, "type": "text", "hint": "Destination port / final destination for foreign buyers" },
+    { "id": "payment_terms", "label": "Payment Terms", "required": false, "type": "text", "hint": "LC, TT, days" },
+    { "id": "buyer_gstin", "label": "Buyer GSTIN", "required": false, "type": "text", "hint": "Only on Indian domestic POs" },
+    { "id": "total_amount", "label": "PO Total", "required": true, "type": "number", "hint": "Grand total printed on the PO" }
+  ],
+  "line": [
+    { "id": "style_code", "label": "Style", "required": true, "type": "text", "hint": "Style, item or SKU code" },
+    { "id": "description", "label": "Description", "required": false, "type": "text", "hint": "Item description" },
+    { "id": "qty", "label": "Qty", "required": true, "type": "number", "hint": "Quantity as printed" },
+    { "id": "unit", "label": "Unit", "required": true, "type": "text", "hint": "PCS, DZ, SETS, etc." },
+    { "id": "unit_price", "label": "Unit Price", "required": true, "type": "number", "hint": "Price per unit as printed" },
+    { "id": "line_amount", "label": "Line Amount", "required": true, "type": "number", "hint": "Line total as printed" }
+  ],
+  "register_unit": "PCS"
+}

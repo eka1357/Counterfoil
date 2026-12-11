@@ -1,0 +1,19 @@
+{
+  "checks": {
+    "not_on_page": { "enabled": true },
+    "required_fields": { "enabled": true },
+    "line_math": { "enabled": true, "tolerance": 0.01 },
+    "po_total": { "enabled": true, "tolerance": 0.01 },
+    "unit_dz_pcs": { "enabled": true, "pcs_per_dz": 12 },
+    "date_ambiguous": { "enabled": true },
+    "ship_after_po": { "enabled": true },
+    "duplicate_po": { "enabled": true },
+    "price_jump": { "enabled": true, "max_change_pct": 15 },
+    "gstin_format": { "enabled": true },
+    "unknown_buyer": { "enabled": true }
+  },
+  "time": {
+    "manual_minutes_per_po": null,
+    "_note": "Fill with Eka's measured stopwatch average over 10 fixture POs. Do not guess."
+  }
+}

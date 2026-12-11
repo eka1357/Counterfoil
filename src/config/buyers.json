@@ -1,0 +1,9 @@
+{
+  "_note": "All buyers are fictional.",
+  "buyers": [
+    { "name": "Harbor Lane Apparel Inc.", "country": "US", "date_order": "MDY", "decimal": "dot", "default_unit": "DZ", "currency": "USD" },
+    { "name": "Nordwerk Textil GmbH", "country": "DE", "date_order": "DMY", "decimal": "comma", "default_unit": "PCS", "currency": "EUR" },
+    { "name": "Kestrel & Finch Ltd", "country": "GB", "date_order": "DMY", "decimal": "dot", "default_unit": "PCS", "currency": "GBP" },
+    { "name": "Saptagiri Retail Pvt Ltd", "country": "IN", "date_order": "DMY", "decimal": "dot", "default_unit": "PCS", "currency": "INR" }
+  ]
+}
