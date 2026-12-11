@@ -15,6 +15,7 @@ import {
   checkShipAfterPo,
   checkUnitDzPcs,
   checkUnknownBuyer,
+  groupCheckNotes,
 } from './checks';
 import { clearExtractionCache } from './cache';
 import { runEvalSuite } from './eval';
@@ -236,6 +237,19 @@ describe('checks.ts plain-English checks', () => {
         buyerProfile: inBuyer,
       })[0].id,
     ).toBe('gstin_format');
+
+    const repeatedDzNotes = checkUnitDzPcs({
+      groundedHeader: {},
+      groundedLines: [
+        { qty: gf('qty', '20'), unit: gf('unit', 'DZ') },
+        { qty: gf('qty', '30'), unit: gf('unit', 'DZ') },
+      ],
+      buyerProfile: us,
+    });
+    const grouped = groupCheckNotes(repeatedDzNotes);
+    expect(grouped).toHaveLength(1);
+    expect(grouped[0].title).toBe('2 lines converted from dozens');
+    expect(grouped[0].message).toBe('20 DZ = 240 PCS, 30 DZ = 360 PCS');
   });
 });
 

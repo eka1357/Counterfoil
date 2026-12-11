@@ -6,6 +6,7 @@ import {
   formatWeekRangeShort,
   formatWeeklySavingsCsv,
 } from '../core/ownerStats';
+import { getShippedBaselineNote, getShippedDefaultBaseline } from '../core/settings';
 import type { OwnerReviewEvent } from '../core/types';
 
 interface OwnerScreenProps {
@@ -40,6 +41,8 @@ export const OwnerScreen: React.FC<OwnerScreenProps> = ({
     baselineMinutesPerPo && baselineMinutesPerPo > 0
       ? rows.reduce((s, r) => s + (r.hoursSaved ?? 0), 0)
       : null;
+  const shippedBaseline = getShippedDefaultBaseline();
+  const shippedNote = getShippedBaselineNote();
 
   return (
     <div className="max-w-5xl mx-auto space-y-5">
@@ -95,18 +98,27 @@ export const OwnerScreen: React.FC<OwnerScreenProps> = ({
           </button>
         </div>
       ) : (
-        <div className="bg-[var(--surface)] border border-[var(--rule)] rounded-[4px] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-[13px]">
-          <span className="text-[var(--ink-muted)]">
-            Measured manual typing baseline:{' '}
-            <strong className="text-[var(--ink)] font-mono-tabular">
-              {baselineMinutesPerPo}
-            </strong>{' '}
-            min per PO (read-only)
-          </span>
+        <div className="bg-[var(--surface)] border border-[var(--rule)] rounded-[4px] px-4 py-2.5 flex flex-wrap items-start justify-between gap-3 text-[13px]">
+          <div>
+            <span className="text-[var(--ink-muted)]">
+              Measured manual typing baseline:{' '}
+              <strong className="text-[var(--ink)] font-mono-tabular">
+                {baselineMinutesPerPo}
+              </strong>{' '}
+              min per PO (read-only)
+            </span>
+            {shippedNote && (
+              <p className="text-[12px] text-[var(--ink-muted)] mt-0.5">
+                {baselineMinutesPerPo === shippedBaseline
+                  ? shippedNote
+                  : `Overridden in Settings (default: ${shippedNote})`}
+              </p>
+            )}
+          </div>
           <button
             type="button"
             onClick={onOpenSettings}
-            className="text-[12px] text-[var(--accent)] hover:underline"
+            className="text-[12px] text-[var(--accent)] hover:underline shrink-0"
           >
             Change in Settings
           </button>

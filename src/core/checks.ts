@@ -29,6 +29,67 @@ export function hasBlockingWarnings(flags: CheckFlag[]): boolean {
   return flags.some((f) => f.severity === 'warning');
 }
 
+export interface GroupedCheckNote {
+  id: CheckFlag['id'];
+  title: string;
+  message: string;
+  fieldKey?: string;
+  count: number;
+}
+
+/**
+ * Collapses repeated informational notes of the same kind onto one line
+ * (e.g., "2 lines converted from dozens: 20 DZ = 240 PCS, 30 DZ = 360 PCS").
+ */
+export function groupCheckNotes(flags: CheckFlag[]): GroupedCheckNote[] {
+  const notes = flags.filter((f) => f.severity === 'note');
+  const groups = new Map<string, CheckFlag[]>();
+
+  for (const note of notes) {
+    const key = `${note.id}::${note.title}`;
+    const list = groups.get(key);
+    if (list) list.push(note);
+    else groups.set(key, [note]);
+  }
+
+  const result: GroupedCheckNote[] = [];
+  for (const group of groups.values()) {
+    const first = group[0];
+    if (group.length === 1) {
+      result.push({
+        id: first.id,
+        title: first.title,
+        message: first.message,
+        fieldKey: first.fieldKey,
+        count: 1,
+      });
+      continue;
+    }
+
+    if (first.id === 'unit_dz_pcs' && first.title === 'Converted from dozens') {
+      const items = group.map((n) => n.message.replace(/^Converted\s+/i, '').trim());
+      result.push({
+        id: first.id,
+        title: `${group.length} lines converted from dozens`,
+        message: items.join(', '),
+        fieldKey: first.fieldKey,
+        count: group.length,
+      });
+      continue;
+    }
+
+    result.push({
+      id: first.id,
+      title: `${group.length} ${first.title.toLowerCase()}s`,
+      message: group.map((n) => n.message).join(', '),
+      fieldKey: first.fieldKey,
+      count: group.length,
+    });
+  }
+
+  return result;
+}
+
 export function checkNotOnPage(ctx: CheckContext): CheckFlag[] {
   if (!checksConfig.checks.not_on_page.enabled) return [];
   const flags: CheckFlag[] = [];

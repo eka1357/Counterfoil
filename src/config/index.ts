@@ -50,6 +50,7 @@ export interface ChecksConfig {
   };
   time: {
     manual_minutes_per_po: number | null;
+    _note?: string;
   };
 }
 

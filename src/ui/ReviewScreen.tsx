@@ -13,6 +13,7 @@ import {
   FileText,
 } from 'lucide-react';
 import { checksConfig, fieldsConfig, findBuyerProfile } from '../config';
+import { groupCheckNotes } from '../core/checks';
 import {
   convertToRegisterQty,
   formatLocalDateTime,
@@ -287,14 +288,16 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({
   const approverMissing = !approverName.trim();
   const hasEdits = doc.edits.length > 0;
   const warnings = doc.flags.filter((f) => f.severity === 'warning');
-  const notes = doc.flags.filter((f) => f.severity === 'note');
+  const groupedNotes = groupCheckNotes(doc.flags);
   const checksHeading =
-    warnings.length === 0 && notes.length === 0
+    warnings.length === 0 && groupedNotes.length === 0
       ? 'Checks (All passed)'
       : warnings.length === 0
-        ? `Checks (All passed · ${notes.length} note${notes.length === 1 ? '' : 's'})`
+        ? `Checks (All passed · ${groupedNotes.length} note${groupedNotes.length === 1 ? '' : 's'})`
         : `Checks (${warnings.length} warning${warnings.length === 1 ? '' : 's'}${
-            notes.length > 0 ? ` · ${notes.length} note${notes.length === 1 ? '' : 's'}` : ''
+            groupedNotes.length > 0
+              ? ` · ${groupedNotes.length} note${groupedNotes.length === 1 ? '' : 's'}`
+              : ''
           })`;
 
   return (
@@ -365,7 +368,7 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({
             aria-label="Select purchase order"
             value={doc.id}
             onChange={(e) => onSelectDoc(e.target.value)}
-            className="text-[13px] border border-[var(--rule)] rounded-[4px] px-2.5 py-1 bg-[var(--surface)] max-w-xs"
+            className="text-[13px] border border-[var(--rule)] rounded-[4px] px-2.5 py-1 bg-[var(--surface)] min-w-[240px] max-w-full"
           >
             {documents.map((d, i) => (
               <option key={d.id} value={d.id}>
@@ -543,7 +546,7 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({
             <section className="bg-[var(--surface)] border border-[var(--rule)] rounded-[4px] p-4">
               <h2 className="text-[14px] font-semibold mb-2">{checksHeading}</h2>
 
-              {warnings.length === 0 && notes.length === 0 ? (
+              {warnings.length === 0 && groupedNotes.length === 0 ? (
                 <div className="flex items-center gap-2 text-[13px] text-[var(--ok)]">
                   <Check className="w-4 h-4 shrink-0" />
                   <span>
@@ -557,45 +560,60 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({
                     <div className="flex items-center gap-2 text-[13px] text-[var(--ok)]">
                       <Check className="w-4 h-4 shrink-0" />
                       <span>
-                        All checks passed. Review the note{notes.length === 1 ? '' : 's'} below and
-                        approve when ready.
+                        All checks passed. Review the note{groupedNotes.length === 1 ? '' : 's'}{' '}
+                        below and approve when ready.
                       </span>
                     </div>
                   )}
 
                   <ul className="space-y-1.5">
-                    {[...warnings, ...notes].map((flag, idx) => {
-                      const isWarning = flag.severity === 'warning';
-                      const isSelected = Boolean(flag.fieldKey && flag.fieldKey === selectedFieldKey);
+                    {warnings.map((flag, idx) => {
+                      const isSelected = Boolean(
+                        flag.fieldKey && flag.fieldKey === selectedFieldKey,
+                      );
                       return (
-                        <li key={`${flag.id}-${idx}`}>
+                        <li key={`warn-${flag.id}-${idx}`}>
                           <button
                             type="button"
                             onClick={() => flag.fieldKey && setSelectedFieldKey(flag.fieldKey)}
                             className={`w-full text-left px-3 py-2 rounded-[4px] border text-[13px] flex items-start gap-2 ledger-transition ${
-                              isWarning
-                                ? isSelected
-                                  ? 'bg-[var(--review-bg)] border-[var(--accent)]'
-                                  : 'bg-[var(--review-bg)] border-[#E8D5A7] hover:border-[var(--review)]'
-                                : isSelected
-                                  ? 'bg-[#EAF1F8] border-[var(--accent)]'
-                                  : 'bg-[#F7F6F2] border-[var(--rule)] hover:border-[#C5C2B8]'
+                              isSelected
+                                ? 'bg-[var(--review-bg)] border-[var(--accent)]'
+                                : 'bg-[var(--review-bg)] border-[#E8D5A7] hover:border-[var(--review)]'
                             }`}
                           >
-                            {isWarning ? (
-                              <AlertTriangle className="w-4 h-4 text-[var(--review)] shrink-0 mt-0.5" />
-                            ) : (
-                              <Info className="w-4 h-4 text-[var(--accent)] shrink-0 mt-0.5" />
-                            )}
+                            <AlertTriangle className="w-4 h-4 text-[var(--review)] shrink-0 mt-0.5" />
                             <div className="min-w-0">
-                              <span
-                                className={`font-semibold mr-1.5 ${
-                                  isWarning ? 'text-[#6E4911]' : 'text-[var(--ink)]'
-                                }`}
-                              >
+                              <span className="font-semibold mr-1.5 text-[#6E4911]">
                                 {flag.title}:
                               </span>
                               <span className="text-[var(--ink)]">{flag.message}</span>
+                            </div>
+                          </button>
+                        </li>
+                      );
+                    })}
+                    {groupedNotes.map((note, idx) => {
+                      const isSelected = Boolean(
+                        note.fieldKey && note.fieldKey === selectedFieldKey,
+                      );
+                      return (
+                        <li key={`note-${note.id}-${idx}`}>
+                          <button
+                            type="button"
+                            onClick={() => note.fieldKey && setSelectedFieldKey(note.fieldKey)}
+                            className={`w-full text-left px-3 py-2 rounded-[4px] border text-[13px] flex items-start gap-2 ledger-transition ${
+                              isSelected
+                                ? 'bg-[#EAF1F8] border-[var(--accent)]'
+                                : 'bg-[#F7F6F2] border-[var(--rule)] hover:border-[#C5C2B8]'
+                            }`}
+                          >
+                            <Info className="w-4 h-4 text-[var(--accent)] shrink-0 mt-0.5" />
+                            <div className="min-w-0">
+                              <span className="font-semibold mr-1.5 text-[var(--ink)]">
+                                {note.title}:
+                              </span>
+                              <span className="text-[var(--ink)]">{note.message}</span>
                             </div>
                           </button>
                         </li>

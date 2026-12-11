@@ -1,7 +1,13 @@
 import React, { useState } from 'react';
 import { Trash2, WifiOff, Cloud, Check, Terminal, AlertTriangle } from 'lucide-react';
 import type { AppSettings } from '../core/types';
-import { DEFAULT_GEMINI_MODEL, DEFAULT_OLLAMA_MODEL, DEFAULT_OLLAMA_URL } from '../core/settings';
+import {
+  DEFAULT_GEMINI_MODEL,
+  DEFAULT_OLLAMA_MODEL,
+  DEFAULT_OLLAMA_URL,
+  getShippedBaselineNote,
+  getShippedDefaultBaseline,
+} from '../core/settings';
 
 interface SettingsPanelProps {
   settings: AppSettings;
@@ -28,6 +34,8 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   };
 
   const approverEmpty = !settings.approverName.trim();
+  const shippedBaseline = getShippedDefaultBaseline();
+  const shippedNote = getShippedBaselineNote();
 
   return (
     <div className="max-w-3xl mx-auto space-y-6">
@@ -69,30 +77,42 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
           >
             Manual baseline minutes per PO (measured by stopwatch)
           </label>
-          <input
-            id="baseline-minutes"
-            type="number"
-            min="0"
-            step="0.1"
-            value={settings.baselineMinutesPerPo ?? ''}
-            placeholder="Blank until measured"
-            onChange={(e) => {
-              const raw = e.target.value.trim();
-              if (!raw) {
-                onChange({ ...settings, baselineMinutesPerPo: null });
-                return;
-              }
-              const val = Number(raw);
-              onChange({
-                ...settings,
-                baselineMinutesPerPo: Number.isFinite(val) && val > 0 ? val : null,
-              });
-            }}
-            className="w-full max-w-[200px] px-3 py-1.5 text-[14px] font-mono-tabular border border-[var(--rule)] rounded-[4px] bg-[var(--surface)]"
-          />
+          <div className="flex flex-wrap items-center gap-3">
+            <input
+              id="baseline-minutes"
+              type="number"
+              min="0"
+              step="0.1"
+              value={settings.baselineMinutesPerPo ?? ''}
+              placeholder="Blank until measured"
+              onChange={(e) => {
+                const raw = e.target.value.trim();
+                if (!raw) {
+                  onChange({ ...settings, baselineMinutesPerPo: null });
+                  return;
+                }
+                const val = Number(raw);
+                onChange({
+                  ...settings,
+                  baselineMinutesPerPo: Number.isFinite(val) && val > 0 ? val : null,
+                });
+              }}
+              className="w-full max-w-[200px] px-3 py-1.5 text-[14px] font-mono-tabular border border-[var(--rule)] rounded-[4px] bg-[var(--surface)]"
+            />
+            {shippedBaseline !== null && settings.baselineMinutesPerPo !== shippedBaseline && (
+              <button
+                type="button"
+                onClick={() => onChange({ ...settings, baselineMinutesPerPo: shippedBaseline })}
+                className="text-[12px] text-[var(--accent)] hover:underline"
+              >
+                Reset to shipped default ({shippedBaseline} min)
+              </button>
+            )}
+          </div>
           <p className="text-[12px] text-[var(--ink-muted)] mt-1">
-            Measured by stopwatch over ~10 manual POs. Leave empty until measured; Owner savings
-            stays &quot;Needs baseline, not calculated&quot; rather than guessing.
+            {shippedNote
+              ? `${shippedNote} Change here to override for your team.`
+              : 'Measured by stopwatch over ~10 manual POs. Leave empty until measured; Owner savings stays "Needs baseline, not calculated" rather than guessing.'}
           </p>
         </div>
       </section>

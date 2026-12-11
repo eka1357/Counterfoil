@@ -4,6 +4,7 @@ import { formatEvalMarkdown, runEvalSuite, type EvalReport } from '../core/eval'
 import type { ExtractionProvider } from '../core/providers/types';
 import type { GeneratedSample } from '../core/samples';
 import { SAVED_EVAL_SNAPSHOTS, type SavedEvalSnapshot } from '../core/savedEval';
+import { getShippedBaselineNote, getShippedDefaultBaseline } from '../core/settings';
 import { StatusBadge } from './StatusBadge';
 
 interface ProofScreenProps {
@@ -110,6 +111,8 @@ export const ProofScreen: React.FC<ProofScreenProps> = ({
     typeof baselineMinutesPerPo === 'number' &&
     Number.isFinite(baselineMinutesPerPo) &&
     baselineMinutesPerPo > 0;
+  const shippedBaseline = getShippedDefaultBaseline();
+  const shippedNote = getShippedBaselineNote();
 
   const counterfoilMinutes = activeReport.totalDurationMs / 60000;
   const manualTotalMinutes = hasValidManualMinutes
@@ -365,6 +368,13 @@ export const ProofScreen: React.FC<ProofScreenProps> = ({
                 </span>
               )}
             </div>
+            {shippedNote && (
+              <p className="text-[12px] text-[var(--ink-muted)] mt-1">
+                {baselineMinutesPerPo === shippedBaseline
+                  ? shippedNote
+                  : `Overridden in Settings (default: ${shippedNote})`}
+              </p>
+            )}
           </div>
 
           <div className="border-t border-[var(--rule)] pt-3 space-y-2 text-[13px]">

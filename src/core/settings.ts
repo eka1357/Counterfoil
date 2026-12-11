@@ -1,3 +1,4 @@
+import { checksConfig } from '../config';
 import type { AppSettings } from './types';
 
 const SETTINGS_STORAGE_KEY = 'counterfoil.settings.v1';
@@ -27,6 +28,17 @@ function getEnvDefault(
   return '';
 }
 
+export function getShippedDefaultBaseline(): number | null {
+  const val = checksConfig.time.manual_minutes_per_po;
+  return typeof val === 'number' && Number.isFinite(val) && val > 0 ? val : null;
+}
+
+export function getShippedBaselineNote(): string | null {
+  if (getShippedDefaultBaseline() === null) return null;
+  const note = checksConfig.time._note?.trim();
+  return note || null;
+}
+
 export function getDefaultSettings(): AppSettings {
   return {
     mode: 'cloud',
@@ -35,7 +47,7 @@ export function getDefaultSettings(): AppSettings {
     ollamaUrl: getEnvDefault('OLLAMA_URL') || DEFAULT_OLLAMA_URL,
     ollamaModel: getEnvDefault('OLLAMA_MODEL') || DEFAULT_OLLAMA_MODEL,
     approverName: '',
-    baselineMinutesPerPo: null,
+    baselineMinutesPerPo: getShippedDefaultBaseline(),
   };
 }
 
@@ -53,7 +65,7 @@ export function loadSettings(): AppSettings {
       Number.isFinite(parsed.baselineMinutesPerPo) &&
       parsed.baselineMinutesPerPo > 0
         ? parsed.baselineMinutesPerPo
-        : null;
+        : defaults.baselineMinutesPerPo;
 
     return {
       mode: parsed.mode === 'local' ? 'local' : 'cloud',

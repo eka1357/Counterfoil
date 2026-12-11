@@ -11,6 +11,7 @@ import {
   Info,
   Clock,
 } from 'lucide-react';
+import { groupCheckNotes } from '../core/checks';
 import type { DocumentResult, ProviderMode, RegisterLookup } from '../core/types';
 import { ApprovalBadge, StatusBadge } from './StatusBadge';
 
@@ -430,25 +431,32 @@ export const DropZoneScreen: React.FC<DropZoneScreenProps> = ({
                         compact
                       />
                     </td>
-                    <td className="px-4 py-2 text-[12px] max-w-md truncate">
+                    <td className="px-4 py-2 text-[12px] min-w-[220px] max-w-md whitespace-normal">
                       {doc.status === 'error' ? (
-                        <span className="text-[var(--error)]">
+                        <span
+                          className="line-clamp-2 text-[var(--error)]"
+                          title={doc.errorMessage || 'Needs manual entry'}
+                        >
                           {doc.errorMessage || 'Needs manual entry'}
                         </span>
                       ) : doc.flags.length > 0 ? (
                         (() => {
                           const docWarnings = doc.flags.filter((f) => f.severity === 'warning');
-                          const docNotes = doc.flags.filter((f) => f.severity === 'note');
                           if (docWarnings.length > 0) {
+                            const text = docWarnings.map((f) => f.message).join(' · ');
                             return (
-                              <span className="text-[var(--review)]">
-                                {docWarnings.map((f) => f.message).join(' · ')}
+                              <span className="line-clamp-2 text-[var(--review)]" title={text}>
+                                {text}
                               </span>
                             );
                           }
+                          const groupedNotes = groupCheckNotes(doc.flags);
+                          const text = groupedNotes
+                            .map((n) => `${n.title}: ${n.message}`)
+                            .join(' · ');
                           return (
-                            <span className="text-[var(--ink-muted)]">
-                              {docNotes.map((f) => f.message).join(' · ')}
+                            <span className="line-clamp-2 text-[var(--ink-muted)]" title={text}>
+                              {text}
                             </span>
                           );
                         })()
