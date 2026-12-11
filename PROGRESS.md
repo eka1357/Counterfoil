@@ -34,8 +34,12 @@ _Last updated: 11 Dec 2026_
   - **Label-prefix & Local mode hardening**: deterministic leading-label stripping (`stripLeadingFieldLabel` in `src/core/ground.ts`, recorded in `strippedPrefix` & `audit.json`), worked example in `extract.ts`, Ollama `temperature: 0` + `keep_alive: '10m'`, and `Sec / doc` + average `s/doc` in batch table.
   - Updated `CHANGELOG.md`, `PRODUCT.md`, `DECISIONS.md`, `.gitignore`, and `docs/AI_LOG.md`.
 
+  - **Inline approver prompt & live link**:
+    - Added inline `"Who's approving?"` prompt in the Review action bar (`ReviewScreen.tsx` & `App.tsx`) on first Approve / Correct / Reject / Approve-all when no approver name is set — saves the name to Settings and completes the action in one click, while keeping `MissingApproverError` enforcement intact.
+    - Added live deployment URL `https://counterfoil-gray.vercel.app/` to `README.md`.
+
 ## Next
-- **M8**: Set live Vercel URL in `README.md` once deployed, enter measured stopwatch baseline in `checks.json`, demo video, outreach.
+- **M8**: Enter measured stopwatch baseline in `checks.json`, demo video, outreach.
 
 ## Blockers / open
 - Measure stopwatch manual minutes/PO over 10 fixtures and enter in `config/checks.json` + `src/config/checks.json` (`docs/BASELINE.md`).

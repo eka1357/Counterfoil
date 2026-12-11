@@ -4,7 +4,7 @@ Forward a purchase order and Counterfoil keeps a checked record in your Excel, w
 
 **Task:** NiyamKavach AI Labs take-home, problem D (AI adoption in a 50-person export company).
 
-- **Live link:** TODO (deploy to Vercel Hobby — see [How to deploy](#how-to-deploy-vercel-hobby-free) below)
+- **Live link:** https://counterfoil-gray.vercel.app/
 - **Demo video (3 min):** TODO
 - **Repository docs:** [PRODUCT](PRODUCT.md) · [ARCHITECTURE](ARCHITECTURE.md) · [AI system](docs/AI_SYSTEM.md) · [Eval results](docs/EVAL.md) · [Decisions](DECISIONS.md)
 

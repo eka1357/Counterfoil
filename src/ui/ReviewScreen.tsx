@@ -31,9 +31,13 @@ interface ReviewScreenProps {
   onSelectDoc: (docId: string) => void;
   onMarkOpenedInReview: (docId: string) => void;
   onAddActiveReviewTime: (docId: string, deltaMs: number) => void;
-  onApproveDoc: (docId: string) => { ok: boolean; message?: string };
-  onRejectDoc: (docId: string, reason: string) => { ok: boolean; message?: string };
-  onBulkApprovePassed: () => { ok: boolean; message: string };
+  onApproveDoc: (docId: string, approverOverride?: string) => { ok: boolean; message?: string };
+  onRejectDoc: (
+    docId: string,
+    reason: string,
+    approverOverride?: string,
+  ) => { ok: boolean; message?: string };
+  onBulkApprovePassed: (approverOverride?: string) => { ok: boolean; message: string };
   onEditField: (params: {
     docId: string;
     scope: 'header' | 'line';
@@ -42,8 +46,12 @@ interface ReviewScreenProps {
     newValue: string;
   }) => void;
   onGoToUpload: () => void;
-  onOpenSettings: () => void;
 }
+
+type PendingApproverAction =
+  | { type: 'approve'; docId: string }
+  | { type: 'reject'; docId: string; reason: string }
+  | { type: 'bulk_approve' };
 
 interface EditingTarget {
   scope: 'header' | 'line';
@@ -65,12 +73,14 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({
   onBulkApprovePassed,
   onEditField,
   onGoToUpload,
-  onOpenSettings,
 }) => {
   const [selectedFieldKey, setSelectedFieldKey] = useState<string | null>('po_number');
   const [editing, setEditing] = useState<EditingTarget | null>(null);
   const [rejecting, setRejecting] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
+  const [pendingApproverAction, setPendingApproverAction] =
+    useState<PendingApproverAction | null>(null);
+  const [approverDraft, setApproverDraft] = useState('');
   const [actionFeedback, setActionFeedback] = useState<{
     type: 'ok' | 'error';
     text: string;
@@ -88,6 +98,7 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({
     setEditing(null);
     setRejecting(false);
     setRejectReason('');
+    setPendingApproverAction(null);
     if (doc) {
       onMarkOpenedInReview(doc.id);
       const firstWarningKey = doc.flags.find((f) => f.severity === 'warning' && f.fieldKey)?.fieldKey;
@@ -206,6 +217,11 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({
 
   const handleApproveClick = () => {
     if (!doc) return;
+    if (!approverName.trim()) {
+      setPendingApproverAction({ type: 'approve', docId: doc.id });
+      setApproverDraft('');
+      return;
+    }
     const res = onApproveDoc(doc.id);
     if (!res.ok && res.message) {
       setActionFeedback({ type: 'error', text: res.message });
@@ -216,7 +232,20 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({
 
   const handleRejectSubmit = () => {
     if (!doc) return;
-    const res = onRejectDoc(doc.id, rejectReason);
+    const trimmedReason = rejectReason.trim();
+    if (!trimmedReason) {
+      setActionFeedback({
+        type: 'error',
+        text: 'A plain-English reason is required when rejecting a purchase order.',
+      });
+      return;
+    }
+    if (!approverName.trim()) {
+      setPendingApproverAction({ type: 'reject', docId: doc.id, reason: trimmedReason });
+      setApproverDraft('');
+      return;
+    }
+    const res = onRejectDoc(doc.id, trimmedReason);
     if (!res.ok && res.message) {
       setActionFeedback({ type: 'error', text: res.message });
     } else {
@@ -227,7 +256,56 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({
   };
 
   const handleBulkApprove = () => {
+    if (!approverName.trim()) {
+      setPendingApproverAction({ type: 'bulk_approve' });
+      setApproverDraft('');
+      return;
+    }
     const res = onBulkApprovePassed();
+    setActionFeedback({ type: res.ok ? 'ok' : 'error', text: res.message });
+  };
+
+  const handleSaveApproverAndComplete = () => {
+    if (!pendingApproverAction) return;
+    const name = approverDraft.trim();
+    if (!name) {
+      setActionFeedback({
+        type: 'error',
+        text: 'Enter your name before approving or rejecting.',
+      });
+      return;
+    }
+
+    if (pendingApproverAction.type === 'approve') {
+      const res = onApproveDoc(pendingApproverAction.docId, name);
+      setPendingApproverAction(null);
+      if (!res.ok && res.message) {
+        setActionFeedback({ type: 'error', text: res.message });
+      } else if (res.message) {
+        setActionFeedback({ type: 'ok', text: res.message });
+      }
+      return;
+    }
+
+    if (pendingApproverAction.type === 'reject') {
+      const res = onRejectDoc(
+        pendingApproverAction.docId,
+        pendingApproverAction.reason,
+        name,
+      );
+      setPendingApproverAction(null);
+      if (!res.ok && res.message) {
+        setActionFeedback({ type: 'error', text: res.message });
+      } else {
+        setRejecting(false);
+        setRejectReason('');
+        if (res.message) setActionFeedback({ type: 'ok', text: res.message });
+      }
+      return;
+    }
+
+    const res = onBulkApprovePassed(name);
+    setPendingApproverAction(null);
     setActionFeedback({ type: res.ok ? 'ok' : 'error', text: res.message });
   };
 
@@ -285,7 +363,6 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({
 
   const buyerProfile = findBuyerProfile(doc.groundedHeader.buyer_name?.sourceText);
   const pcsPerDz = checksConfig.checks.unit_dz_pcs.pcs_per_dz;
-  const approverMissing = !approverName.trim();
   const hasEdits = doc.edits.length > 0;
   const warnings = doc.flags.filter((f) => f.severity === 'warning');
   const groupedNotes = groupCheckNotes(doc.flags);
@@ -302,25 +379,6 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({
 
   return (
     <div className="max-w-[1440px] mx-auto space-y-3">
-      {approverMissing && (
-        <div className="bg-[var(--review-bg)] border border-[#E8D5A7] rounded-[4px] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-[13px] text-[#6E4911]">
-          <div className="flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 shrink-0" />
-            <span>
-              <strong>Approver name required.</strong> Set your Approver name in Settings before
-              approving, correcting, or rejecting any PO row.
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={onOpenSettings}
-            className="px-3 py-1 bg-[var(--surface)] border border-[#D4B872] rounded-[4px] font-medium text-[var(--ink)]"
-          >
-            Set Approver Name
-          </button>
-        </div>
-      )}
-
       {actionFeedback && (
         <div
           className={`rounded-[4px] px-4 py-2 text-[13px] flex items-center justify-between border ${
@@ -457,6 +515,47 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({
           )}
         </div>
       </div>
+
+      {/* Inline approver prompt when approving/rejecting before a name is saved */}
+      {pendingApproverAction && (
+        <div className="bg-[var(--surface)] border border-[var(--accent)] rounded-[4px] px-4 py-2.5 flex flex-wrap items-center gap-2.5">
+          <label
+            htmlFor="inline-approver-name"
+            className="text-[13px] font-medium text-[var(--ink)]"
+          >
+            Who&apos;s approving?
+          </label>
+          <input
+            id="inline-approver-name"
+            autoFocus
+            type="text"
+            value={approverDraft}
+            onChange={(e) => setApproverDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') handleSaveApproverAndComplete();
+              if (e.key === 'Escape') setPendingApproverAction(null);
+            }}
+            placeholder="Your name (e.g. Asha Rao)"
+            className="w-56 px-3 py-1 text-[13px] border border-[var(--rule)] rounded-[4px] bg-[var(--surface)]"
+          />
+          <button
+            type="button"
+            onClick={handleSaveApproverAndComplete}
+            className="px-3 py-1 text-[13px] font-medium bg-[var(--accent)] text-white rounded-[4px] hover:bg-[#173B5C]"
+          >
+            {pendingApproverAction.type === 'reject'
+              ? 'Save and reject'
+              : 'Save and approve'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setPendingApproverAction(null)}
+            className="px-2.5 py-1 text-[13px] text-[var(--ink-muted)] hover:text-[var(--ink)]"
+          >
+            Cancel
+          </button>
+        </div>
+      )}
 
       {/* Inline rejection reason box */}
       {rejecting && (

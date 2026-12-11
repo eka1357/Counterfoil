@@ -323,11 +323,18 @@ export default function App() {
     [refreshOwnerEvents],
   );
 
-  const handleApproveDoc = (docId: string): { ok: boolean; message?: string } => {
+  const handleApproveDoc = (
+    docId: string,
+    approverOverride?: string,
+  ): { ok: boolean; message?: string } => {
     const target = documents.find((d) => d.id === docId);
     if (!target) return { ok: false, message: 'Document not found.' };
+    const effectiveApprover = (approverOverride ?? settings.approverName).trim();
     try {
-      const updated = approveDocument(target, { approverName: settings.approverName });
+      const updated = approveDocument(target, { approverName: effectiveApprover });
+      if (approverOverride && approverOverride.trim() && approverOverride.trim() !== settings.approverName) {
+        setSettings((prev) => ({ ...prev, approverName: effectiveApprover }));
+      }
       setDocuments((prev) => prev.map((d) => (d.id === docId ? updated : d)));
       void persistDecision(updated);
 
@@ -352,14 +359,22 @@ export default function App() {
     }
   };
 
-  const handleRejectDoc = (docId: string, reason: string): { ok: boolean; message?: string } => {
+  const handleRejectDoc = (
+    docId: string,
+    reason: string,
+    approverOverride?: string,
+  ): { ok: boolean; message?: string } => {
     const target = documents.find((d) => d.id === docId);
     if (!target) return { ok: false, message: 'Document not found.' };
+    const effectiveApprover = (approverOverride ?? settings.approverName).trim();
     try {
       const updated = rejectDocument(target, {
-        approverName: settings.approverName,
+        approverName: effectiveApprover,
         reason,
       });
+      if (approverOverride && approverOverride.trim() && approverOverride.trim() !== settings.approverName) {
+        setSettings((prev) => ({ ...prev, approverName: effectiveApprover }));
+      }
       setDocuments((prev) => prev.map((d) => (d.id === docId ? updated : d)));
       void persistDecision(updated);
 
@@ -384,11 +399,17 @@ export default function App() {
     }
   };
 
-  const handleBulkApprovePassed = (): { ok: boolean; message: string } => {
+  const handleBulkApprovePassed = (
+    approverOverride?: string,
+  ): { ok: boolean; message: string } => {
+    const effectiveApprover = (approverOverride ?? settings.approverName).trim();
     try {
       const res = approveAllPassedChecks(documents, {
-        approverName: settings.approverName,
+        approverName: effectiveApprover,
       });
+      if (approverOverride && approverOverride.trim() && approverOverride.trim() !== settings.approverName) {
+        setSettings((prev) => ({ ...prev, approverName: effectiveApprover }));
+      }
       setDocuments(res.documents);
       void (async () => {
         for (const d of res.newlyApprovedDocs) {
@@ -399,7 +420,7 @@ export default function App() {
       })();
       return {
         ok: true,
-        message: `Approved ${res.approvedRowsCount} row${res.approvedRowsCount === 1 ? '' : 's'} across ${res.approvedDocsCount} PO${res.approvedDocsCount === 1 ? '' : 's'} that passed checks (approver: ${settings.approverName.trim()}).`,
+        message: `Approved ${res.approvedRowsCount} row${res.approvedRowsCount === 1 ? '' : 's'} across ${res.approvedDocsCount} PO${res.approvedDocsCount === 1 ? '' : 's'} that passed checks (approver: ${effectiveApprover}).`,
       };
     } catch (err) {
       return {
@@ -705,7 +726,6 @@ export default function App() {
             onBulkApprovePassed={handleBulkApprovePassed}
             onEditField={handleEditField}
             onGoToUpload={() => setActiveTab('upload')}
-            onOpenSettings={() => setActiveTab('settings')}
           />
         )}
 
