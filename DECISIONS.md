@@ -6,11 +6,11 @@ Free, fast to iterate, and Gemini is native there. Python was the first plan but
 ## D2 The model points, code reads
 LLM returns exact printed text per field; code parses and checks. Alternatives rejected: letting the model normalise values (silent conversions, e.g. DZ to PCS, MM/DD to DD/MM) and using model confidence scores (not calibrated). Consequence: every value is grounded on the page and checks are deterministic and testable.
 
-## D3 Hosting and the API key (OPEN, verify before deploy)
-A key in client code is exposed. Options in order of preference:
-1. AI Studio's own share or deploy option, if it keeps the key server-side on a free plan. **Unverified; check in AI Studio before relying on it.** AI Studio's Cloud Run deploy may need a billing-enabled project, which breaks the free-only rule.
-2. Export to GitHub and deploy on Vercel free with one serverless function `/api/extract` holding `GEMINI_API_KEY`.
-Record the final choice here.
+## D3 Hosting and the API key (RESOLVED — Vercel Hobby + `/api/extract`)
+A key in client code is exposed.
+- **Dev (`npm run dev`)**: Vite injects `GEMINI_API_KEY` from `.env.local` in dev only; `vite build` emits an empty string so no developer key is ever bundled into `dist/`.
+- **Production (Vercel Hobby, free)**: Exported to GitHub (`eka1357/Counterfoil`) and deployed via `vercel.json` with one serverless function ([api/extract.ts](api/extract.ts)) holding `process.env.GEMINI_API_KEY` server-side.
+- **Controls on `/api/extract`**: `POST` only, 200 KB max request body (`413`), per-IP in-memory rate limiting of 20 requests per 10 minutes (`429`), key never logged or returned. In hosted production builds, Cloud mode calls `/api/extract`, hides the browser API-key field, keeps the made-up-data banner, and notes that Local mode requires running the app locally.
 
 ## D4 Local mode via Ollama from the browser
 Answers "data leaving the office" and gives the Wi-Fi-off demo. Needs `OLLAMA_ORIGINS` set. Accuracy and speed are reported honestly next to Cloud mode.

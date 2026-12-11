@@ -10,7 +10,12 @@ _Last updated: 11 Dec 2026_
   - Enforced mandatory human approval gate in `src/core/approval.ts` & `src/core/register.ts` (`UnapprovedRowError` on unapproved/rejected rows, required Approver name in Settings, Approve / Correct then approve / Reject with reason / Approve all rows that passed checks, approved-only Excel download + pending counts).
   - Added weekly owner hours-saved tracking (`src/core/ownerStats.ts`, persisted in IndexedDB, **Owner** tab grouped by ISO Monday week, `"Weekly savings"` Excel worksheet, CSV export, `"Needs baseline, not calculated"` when stopwatch baseline is unset).
   - Updated `DEFAULT_GEMINI_MODEL` to `gemini-3.5-flash-lite` after live API returned 404 on `gemini-2.5-flash` for new users.
-  - **Tests**: 18 → 23 → 27 → 28 → 30 → **31 tests** passing across 6 files (`npx vitest run --configLoader native`) + `npx tsc --noEmit` (0 errors) + `npx vite build` passing + end-to-end browser verification via `agent-browser` (desktop & mobile, 0 console/page errors).
+  - **Tests**: 18 → 23 → 27 → 28 → 30 → 31 → **35 tests** passing across 7 files (`npx vitest run --configLoader native`) + `npx tsc --noEmit` (0 errors) + `npx vite build` passing + end-to-end browser verification via `agent-browser` (desktop & mobile, 0 console/page errors).
+  - **Vercel `/api/extract` serverless proxy (resolves D3)**:
+    - Added [api/extract.ts](api/extract.ts) (`POST` `{ documentText, schema, model }`, 200 KB body cap -> `413`, 20 req / 10 min per-IP rate limit -> `429`, server-side `process.env.GEMINI_API_KEY` never logged or returned) and [vercel.json](vercel.json).
+    - Updated `GeminiProvider` in production builds (`import.meta.env.PROD`) to call `/api/extract`; dev (`npm run dev`) and Local mode (Ollama) remain unchanged.
+    - Hosted demo hides the browser API key input in Settings, keeps the `"Made-up data only"` banner, and shows a note linking to `README#how-to-run` for Local mode.
+    - Updated `DECISIONS.md` D3 and `README.md` deployment instructions.
   - **Baseline wiring, grouped notes & plain-English provider errors**:
     - Wired `checksConfig.time.manual_minutes_per_po` + `_note` as the shipped default baseline (still `null` until stopwatch measurement `X` is supplied), with Settings override & reset and note display on Owner/Proof.
     - Added `groupCheckNotes` (`2 lines converted from dozens: 20 DZ = 240 PCS, 30 DZ = 360 PCS`), 2-line wrap on batch Notes (`line-clamp-2`), and non-truncated document selector in Review.
@@ -30,9 +35,7 @@ _Last updated: 11 Dec 2026_
   - Updated `CHANGELOG.md`, `PRODUCT.md`, `DECISIONS.md`, `.gitignore`, and `docs/AI_LOG.md`.
 
 ## Next
-- **M8**: Live deployment (D3), README completion, demo video, outreach.
+- **M8**: Set live Vercel URL in `README.md` once deployed, enter measured stopwatch baseline in `checks.json`, demo video, outreach.
 
 ## Blockers / open
-- D3: how to host without exposing the key on a free plan (verify in AI Studio or Vercel `/api/extract`).
-- Windows sandbox blocks `.git` creation/writes inside `run_command` (`Permission denied`); if git push cannot run from the sandbox, Eka will run the exact git commands locally.
-- Measure stopwatch manual minutes/PO over 10 fixtures and enter in Settings / `config/checks.json`.
+- Measure stopwatch manual minutes/PO over 10 fixtures and enter in `config/checks.json` + `src/config/checks.json` (`docs/BASELINE.md`).

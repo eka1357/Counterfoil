@@ -18,6 +18,7 @@ import { ApprovalBadge, StatusBadge } from './StatusBadge';
 interface DropZoneScreenProps {
   mode: ProviderMode;
   hasCloudKey: boolean;
+  isHostedDemo?: boolean;
   isOnline: boolean;
   documents: DocumentResult[];
   isProcessing: boolean;
@@ -38,6 +39,7 @@ interface DropZoneScreenProps {
 export const DropZoneScreen: React.FC<DropZoneScreenProps> = ({
   mode,
   hasCloudKey,
+  isHostedDemo = false,
   isOnline,
   documents,
   isProcessing,
@@ -113,6 +115,30 @@ export const DropZoneScreen: React.FC<DropZoneScreenProps> = ({
             className="px-3 py-1 bg-[var(--surface)] border border-[#D4B872] rounded-[4px] font-medium text-[var(--ink)] hover:bg-[#FAF6EA]"
           >
             Switch to Local
+          </button>
+        </div>
+      )}
+
+      {isHostedDemo && mode === 'local' && (
+        <div className="bg-[var(--review-bg)] border border-[#E8D5A7] rounded-[4px] px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-[13px] text-[#6E4911]">
+          <span>
+            Local mode (Ollama) needs the app run locally on your office machine — see{' '}
+            <a
+              href="https://github.com/eka1357/Counterfoil#how-to-run"
+              target="_blank"
+              rel="noreferrer"
+              className="underline font-medium text-[var(--accent)]"
+            >
+              How to run in README
+            </a>
+            .
+          </span>
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            className="px-3 py-1 bg-[var(--surface)] border border-[#D4B872] rounded-[4px] font-medium text-[var(--ink)] shrink-0"
+          >
+            Settings
           </button>
         </div>
       )}

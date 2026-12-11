@@ -15,7 +15,10 @@ interface SettingsPanelProps {
   onClearCache: () => Promise<number>;
   cacheCount: number;
   hasEnvGeminiKey: boolean;
+  isHostedDemo?: boolean;
 }
+
+const README_HOW_TO_RUN_URL = 'https://github.com/eka1357/Counterfoil#how-to-run';
 
 export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   settings,
@@ -23,6 +26,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   onClearCache,
   cacheCount,
   hasEnvGeminiKey,
+  isHostedDemo = false,
 }) => {
   const [clearedMsg, setClearedMsg] = useState<string | null>(null);
   const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:5173';
@@ -158,7 +162,8 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
               {settings.mode === 'local' && <Check className="w-4 h-4 text-[var(--accent)] ml-auto" />}
             </div>
             <p className="text-[12px] text-[var(--ink-muted)] mt-1">
-              Runs on your machine via Ollama. Nothing leaves the office. Works offline.
+              Runs on your machine via Ollama. Nothing leaves the office. Works offline (requires
+              running Counterfoil locally).
             </p>
           </button>
         </div>
@@ -184,22 +189,29 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
           </p>
         </div>
 
-        <div>
-          <label htmlFor="gemini-key" className="block text-[12px] font-medium text-[var(--ink)] mb-1">
-            Gemini API key {hasEnvGeminiKey ? '(optional — .env.local key detected)' : ''}
-          </label>
-          <input
-            id="gemini-key"
-            type="password"
-            value={settings.geminiApiKey}
-            onChange={(e) => onChange({ ...settings, geminiApiKey: e.target.value })}
-            placeholder={hasEnvGeminiKey ? 'Using key from environment (.env.local)' : 'Paste free-tier AI Studio API key'}
-            className="w-full px-3 py-1.5 text-[14px] font-mono-tabular border border-[var(--rule)] rounded-[4px] bg-[var(--surface)]"
-          />
-          <p className="text-[12px] text-[var(--ink-muted)] mt-1">
-            Stored only in this browser&apos;s localStorage. Never bundled into source code or git.
+        {isHostedDemo ? (
+          <p className="text-[12px] text-[var(--ink-muted)] bg-[var(--paper)] border border-[var(--rule)] rounded-[4px] px-3 py-2">
+            Hosted demo: Cloud requests go through <code className="font-mono-tabular">/api/extract</code>{' '}
+            so the Gemini API key stays on the server.
           </p>
-        </div>
+        ) : (
+          <div>
+            <label htmlFor="gemini-key" className="block text-[12px] font-medium text-[var(--ink)] mb-1">
+              Gemini API key {hasEnvGeminiKey ? '(optional — .env.local key detected)' : ''}
+            </label>
+            <input
+              id="gemini-key"
+              type="password"
+              value={settings.geminiApiKey}
+              onChange={(e) => onChange({ ...settings, geminiApiKey: e.target.value })}
+              placeholder={hasEnvGeminiKey ? 'Using key from environment (.env.local)' : 'Paste free-tier AI Studio API key'}
+              className="w-full px-3 py-1.5 text-[14px] font-mono-tabular border border-[var(--rule)] rounded-[4px] bg-[var(--surface)]"
+            />
+            <p className="text-[12px] text-[var(--ink-muted)] mt-1">
+              Stored only in this browser&apos;s localStorage. Never bundled into source code or git.
+            </p>
+          </div>
+        )}
       </section>
 
       <section className="bg-[var(--surface)] border border-[var(--rule)] rounded-[4px] p-6 space-y-4">
@@ -240,6 +252,20 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
             <Terminal className="w-3.5 h-3.5 text-[var(--accent)]" />
             <span>Ollama setup help (offline / office laptop)</span>
           </div>
+          {isHostedDemo && (
+            <p className="text-[#6E4911] bg-[var(--review-bg)] border border-[#E8D5A7] rounded-[4px] px-3 py-2">
+              Local mode needs the app run locally on your machine with Ollama. Follow{' '}
+              <a
+                href={README_HOW_TO_RUN_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="underline font-medium text-[var(--accent)]"
+              >
+                How to run locally in README
+              </a>
+              .
+            </p>
+          )}
           <ol className="list-decimal list-inside space-y-1 text-[var(--ink-muted)]">
             <li>
               Install Ollama from <span className="font-mono-tabular text-[var(--ink)]">ollama.com</span> and pull an

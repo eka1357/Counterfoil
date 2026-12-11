@@ -123,7 +123,9 @@ export default function App() {
     void refreshOwnerEvents();
   }, [refreshCacheCount, refreshOwnerEvents]);
 
+  const isHostedDemo = import.meta.env.PROD;
   const effectiveGeminiKey = resolveEffectiveGeminiKey(settings);
+  const hasCloudKey = isHostedDemo || Boolean(effectiveGeminiKey);
   const hasEnvKey =
     typeof __DEV_GEMINI_API_KEY__ !== 'undefined' && Boolean(__DEV_GEMINI_API_KEY__);
 
@@ -137,8 +139,9 @@ export default function App() {
     return new GeminiProvider({
       apiKey: effectiveGeminiKey,
       model: settings.geminiModel,
+      useServerProxy: isHostedDemo,
     });
-  }, [settings, effectiveGeminiKey]);
+  }, [settings, effectiveGeminiKey, isHostedDemo]);
 
   const loadRegisterBytes = useCallback(async (fileName: string, bytes: Uint8Array) => {
     const parsed = await parseExistingRegister(bytes);
@@ -662,7 +665,8 @@ export default function App() {
         {activeTab === 'upload' && (
           <DropZoneScreen
             mode={settings.mode}
-            hasCloudKey={Boolean(effectiveGeminiKey)}
+            hasCloudKey={hasCloudKey}
+            isHostedDemo={isHostedDemo}
             isOnline={isOnline}
             documents={documents}
             isProcessing={isProcessing}
@@ -734,7 +738,7 @@ export default function App() {
             createProvider={createProvider}
             mode={settings.mode}
             model={settings.mode === 'local' ? settings.ollamaModel : settings.geminiModel}
-            hasCloudKey={Boolean(effectiveGeminiKey)}
+            hasCloudKey={hasCloudKey}
             baselineMinutesPerPo={settings.baselineMinutesPerPo}
             onGenerateSamples={generateSampleFixtures}
             onOpenSettings={() => setActiveTab('settings')}
@@ -752,6 +756,7 @@ export default function App() {
             }}
             cacheCount={cacheCount}
             hasEnvGeminiKey={hasEnvKey}
+            isHostedDemo={isHostedDemo}
           />
         )}
       </main>
