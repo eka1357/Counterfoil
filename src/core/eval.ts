@@ -1,5 +1,6 @@
 import { fieldsConfig } from '../config';
 import { normaliseWs } from './ground';
+import { generateHoldoutFixtures, getHoldoutBaselineLookup } from './holdout';
 import { processSinglePo } from './pipeline';
 import type { ExtractionProvider } from './providers/types';
 import {
@@ -9,6 +10,8 @@ import {
   type SampleGroundTruth,
 } from './samples';
 import type { CheckId, DocumentResult } from './types';
+
+export type EvalSetName = 'main' | 'holdout';
 
 export interface EvalDocOutcome {
   id: string;
@@ -28,6 +31,7 @@ export interface EvalDocOutcome {
 }
 
 export interface EvalReport {
+  set: EvalSetName;
   mode: 'cloud' | 'local';
   model: string;
   ranAt: string;
@@ -143,11 +147,13 @@ function scoreSingleDocument(
 
 export async function runEvalSuite(options: {
   provider: ExtractionProvider;
+  set?: EvalSetName;
   bypassCache?: boolean;
   onProgress?: (completed: number, total: number, currentFile: string) => void;
 }): Promise<EvalReport> {
-  const samples = generateSampleFixtures();
-  const lookup = getSampleBaselineLookup();
+  const set: EvalSetName = options.set === 'holdout' ? 'holdout' : 'main';
+  const samples = set === 'holdout' ? generateHoldoutFixtures() : generateSampleFixtures();
+  const lookup = set === 'holdout' ? getHoldoutBaselineLookup() : getSampleBaselineLookup();
   const outcomes: EvalDocOutcome[] = [];
   const suiteStart = performance.now();
 
@@ -178,6 +184,7 @@ export async function runEvalSuite(options: {
   const falsePasses = outcomes.reduce((s, o) => s + o.falsePassRows, 0);
 
   return {
+    set,
     mode: options.provider.mode,
     model: options.provider.model,
     ranAt: new Date().toISOString(),
@@ -193,6 +200,40 @@ export async function runEvalSuite(options: {
     totalDurationMs,
     outcomes,
   };
+}
+
+export function formatHoldoutEvalMarkdown(report: EvalReport): string {
+  const lines: string[] = [
+    '## Held-out set',
+    '',
+    `_Generated automatically on ${report.ranAt} (seed \`20261211\`, 10 unseen POs, single run with no post-eval tuning). Never hand-edit these numbers._`,
+    '',
+    '### Summary (Held-out set)',
+    '',
+    '| Metric | Result |',
+    '|---|---|',
+    `| Mode | ${report.mode} |`,
+    `| Model | \`${report.model}\` |`,
+    `| Documents evaluated | ${report.totalDocs} (${report.totalLines} line items) |`,
+    `| Field accuracy | ${report.fieldAccuracyPct.toFixed(1)}% |`,
+    `| Line-item accuracy | ${report.lineAccuracyPct.toFixed(1)}% |`,
+    `| Planted mistakes caught | ${report.plantedMistakesCaught} / ${report.plantedMistakesTotal} (missed: ${report.plantedMistakesMissed}) |`,
+    `| **False passes** (Checked with wrong value) | **${report.falsePasses}** |`,
+    `| Seconds per document | ${report.secondsPerDoc.toFixed(2)} s |`,
+    '',
+    '### Per-document breakdown (Held-out set)',
+    '',
+    '| Document | Buyer | Planted mistake | Status | Fields | Lines | Flags | False passes |',
+    '|---|---|---|---|---|---|---|---|',
+  ];
+
+  for (const o of report.outcomes) {
+    lines.push(
+      `| ${o.fileName} | ${o.buyerKey} | ${o.plantedMistake || '—'} | ${o.status} | ${o.fieldsMatched}/${o.fieldsTotal} | ${o.linesMatched}/${o.linesTotal} | ${o.flags.join(', ') || '—'} | ${o.falsePassRows} |`,
+    );
+  }
+
+  return lines.join('\n') + '\n';
 }
 
 export function formatEvalMarkdown(report: EvalReport): string {
