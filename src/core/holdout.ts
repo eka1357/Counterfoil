@@ -152,7 +152,7 @@ function buildHoldoutSpecs(): SampleGroundTruth[] {
       },
       lines,
       plantedMistake: null,
-      expectedStatus: 'needs_review',
+      expectedStatus: 'checked',
     });
   }
 

@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { partitionRegisterDocuments } from '../core/approval';
 import { aggregateWeeklySavings } from '../core/ownerStats';
+import { formatLocalDateTime } from '../core/parse';
 import {
   appendToRegisterWorkbook,
   buildAuditLog,
@@ -262,7 +263,7 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
 
                   <td className="px-3 py-1.5 border-r border-[var(--rule)]">{row.approver}</td>
                   <td className="px-3 py-1.5 border-r border-[var(--rule)] font-mono-tabular">
-                    {row.approvedAt}
+                    {row.approvedAt === '—' ? '—' : formatLocalDateTime(row.approvedAt)}
                   </td>
                   <td
                     className="px-3 py-1.5 border-r border-[var(--rule)] max-w-xs truncate"
@@ -281,7 +282,12 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
                     )
                     .map((col) => {
                       const val = row.values[col.key];
-                      const display = val === '' || val === undefined ? '—' : String(val);
+                      const display =
+                        val === '' || val === undefined
+                          ? '—'
+                          : col.key === 'processed_at'
+                            ? formatLocalDateTime(String(val))
+                            : String(val);
                       return (
                         <td
                           key={col.key}

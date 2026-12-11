@@ -3,7 +3,7 @@ import {
   getCachedExtraction,
   setCachedExtraction,
 } from './cache';
-import { runAllChecks } from './checks';
+import { hasBlockingWarnings, runAllChecks } from './checks';
 import { extractPurchaseOrderFields } from './extract';
 import { groundExtraction, groundSingleField } from './ground';
 import { computeSha256, extractPdfData } from './pdf';
@@ -165,7 +165,7 @@ export async function processSinglePo(input: ProcessDocumentInput): Promise<Docu
       groundedHeader,
       groundedLines,
       flags,
-      status: flags.length === 0 ? 'checks_passed' : 'needs_review',
+      status: hasBlockingWarnings(flags) ? 'needs_review' : 'checks_passed',
       approvalStatus: 'pending_approval',
       mode: input.provider.mode,
       model: input.provider.model,
@@ -267,7 +267,7 @@ export function applyFieldEditAndRecheck(
     groundedHeader: nextHeader,
     groundedLines: nextLines,
     flags: nextFlags,
-    status: nextFlags.length === 0 ? 'checks_passed' : 'needs_review',
+    status: hasBlockingWarnings(nextFlags) ? 'needs_review' : 'checks_passed',
     // Editing invalidates any previous approval so a human re-approves the corrected values
     approvalStatus: 'pending_approval',
     approval: undefined,

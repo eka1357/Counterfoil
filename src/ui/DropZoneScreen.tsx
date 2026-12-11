@@ -473,9 +473,22 @@ export const DropZoneScreen: React.FC<DropZoneScreenProps> = ({
                       {doc.status === 'error' ? (
                         <span className="text-[var(--error)]">{doc.errorMessage}</span>
                       ) : doc.flags.length > 0 ? (
-                        <span className="text-[var(--review)]">
-                          {doc.flags.map((f) => f.message).join(' · ')}
-                        </span>
+                        (() => {
+                          const docWarnings = doc.flags.filter((f) => f.severity === 'warning');
+                          const docNotes = doc.flags.filter((f) => f.severity === 'note');
+                          if (docWarnings.length > 0) {
+                            return (
+                              <span className="text-[var(--review)]">
+                                {docWarnings.map((f) => f.message).join(' · ')}
+                              </span>
+                            );
+                          }
+                          return (
+                            <span className="text-[var(--ink-muted)]">
+                              {docNotes.map((f) => f.message).join(' · ')}
+                            </span>
+                          );
+                        })()
                       ) : doc.status === 'checks_passed' ? (
                         <span className="text-[var(--ink-muted)]">Checks passed</span>
                       ) : (

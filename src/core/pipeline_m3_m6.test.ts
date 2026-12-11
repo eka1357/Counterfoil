@@ -18,7 +18,13 @@ import {
 } from './checks';
 import { clearExtractionCache } from './cache';
 import { runEvalSuite } from './eval';
-import { convertToRegisterQty, parseLocaleDate, parseLocaleNumber } from './parse';
+import {
+  convertToRegisterQty,
+  formatLocalDateTime,
+  formatSavedAsValue,
+  parseLocaleDate,
+  parseLocaleNumber,
+} from './parse';
 import { applyFieldEditAndRecheck, processSinglePo } from './pipeline';
 import { RateLimitError, type ExtractionProvider } from './providers/types';
 import {
@@ -87,6 +93,20 @@ describe('parse.ts locale parsing', () => {
       convertedFromDz: false,
     });
   });
+
+  it('formats Saved-as values and local date-times cleanly', () => {
+    const us = findBuyerProfile('Harbor Lane Apparel Inc.');
+    const de = findBuyerProfile('Nordwerk Textil GmbH');
+
+    expect(formatSavedAsValue('03/04/2027', 'date', us)).toBe('4 Mar 2027');
+    expect(formatSavedAsValue('03/04/2027', 'date', undefined)).toBe('Needs confirmation');
+    expect(
+      formatSavedAsValue('15.700,00', 'number', de, { currency: 'EUR', includeCurrency: true }),
+    ).toBe('EUR 15,700.00');
+    expect(formatSavedAsValue('', 'text', us)).toBe('—');
+    expect(formatLocalDateTime('2026-12-11T10:30:00Z')).not.toBe('2026-12-11T10:30:00Z');
+    expect(formatLocalDateTime(null)).toBe('—');
+  });
 });
 
 describe('checks.ts plain-English checks', () => {
@@ -143,21 +163,37 @@ describe('checks.ts plain-English checks', () => {
       })[0].message,
     ).toBe('Lines add up to 48,300.00 but the PO total says 48,800.00');
 
-    expect(
-      checkUnitDzPcs({
-        groundedHeader: {},
-        groundedLines: [{ qty: gf('qty', '50'), unit: gf('unit', 'DZ') }],
-        buyerProfile: us,
-      })[0].message,
-    ).toBe('50 DZ = 600 PCS; your register uses PCS');
+    const dzNote = checkUnitDzPcs({
+      groundedHeader: {},
+      groundedLines: [{ qty: gf('qty', '50'), unit: gf('unit', 'DZ') }],
+      buyerProfile: us,
+    })[0];
+    expect(dzNote.severity).toBe('note');
+    expect(dzNote.message).toBe('Converted 50 DZ = 600 PCS');
 
-    expect(
-      checkDateAmbiguous({
-        groundedHeader: { po_date: gf('po_date', '03/04/2027') },
-        groundedLines: [],
-        buyerProfile: us,
-      })[0].message,
-    ).toBe('03/04/2027: this buyer writes MM/DD, so 4 Mar 2027. Please confirm');
+    const pcsAtDzPrice = checkUnitDzPcs({
+      groundedHeader: { buyer_name: gf('buyer_name', 'Harbor Lane Apparel Inc.') },
+      groundedLines: [
+        {
+          style_code: gf('style_code', 'ST-4471'),
+          qty: gf('qty', '50'),
+          unit: gf('unit', 'PCS'),
+          unit_price: gf('unit_price', '78.00'),
+        },
+      ],
+      registerLookup: lookup,
+      buyerProfile: us,
+    })[0];
+    expect(pcsAtDzPrice.id).toBe('unit_dz_pcs');
+    expect(pcsAtDzPrice.severity).toBe('warning');
+
+    const dateNote = checkDateAmbiguous({
+      groundedHeader: { po_date: gf('po_date', '03/04/2027') },
+      groundedLines: [],
+      buyerProfile: us,
+    })[0];
+    expect(dateNote.severity).toBe('note');
+    expect(dateNote.message).toBe('Read as 4 Mar 2027 (this buyer writes MM/DD)');
 
     expect(
       checkShipAfterPo({
@@ -307,11 +343,16 @@ describe('eval.ts + cache + robustness', () => {
     expect(report.plantedMistakesMissed).toBe(0);
     expect(report.falsePasses).toBe(0);
 
-    // Harbor Lane HL-2701 triggers both date_ambiguous (03/04/2027) and unit_dz_pcs
+    // Harbor Lane HL-2701 gets informational notes (date_ambiguous + unit_dz_pcs) and passes checks
     const hl2701 = report.outcomes.find((o) => o.fileName === 'HL-2701_HarborLane.pdf');
     expect(hl2701?.flags).toContain('date_ambiguous');
     expect(hl2701?.flags).toContain('unit_dz_pcs');
-    expect(hl2701?.status).toBe('needs_review');
+    expect(hl2701?.status).toBe('checks_passed');
+
+    // HL-2795 prints PCS at the 12x per-dozen price and triggers blocking unit_dz_pcs warning
+    const hl2795 = report.outcomes.find((o) => o.fileName === 'HL-2795_DozensUnit.pdf');
+    expect(hl2795?.flags).toContain('unit_dz_pcs');
+    expect(hl2795?.status).toBe('needs_review');
   });
 
   it('uses SHA-256 cache on 429 rate limit, flags bad/scanned PDFs without crashing, and logs edits', async () => {

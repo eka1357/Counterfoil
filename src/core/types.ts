@@ -78,9 +78,12 @@ export interface GroundedField {
   strippedPrefix?: string;
 }
 
+export type CheckSeverity = 'warning' | 'note';
+
 export interface CheckFlag {
   id: CheckId;
-  severity: 'review' | 'error';
+  severity: CheckSeverity;
+  title: string;
   message: string;
   /** Key to highlight in the Review UI, e.g. "ship_date" or "line:2:line_amount" */
   fieldKey?: string;
@@ -138,6 +141,7 @@ export interface DocumentResult {
   durationMs: number;
   processedAt: string;
   firstOpenedInReviewAt?: string;
+  activeReviewMs?: number;
   reviewDurationMs: number;
   edits: EditLogEntry[];
   approvedBy?: string;

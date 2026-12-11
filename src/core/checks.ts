@@ -8,6 +8,7 @@ import {
 import {
   convertToRegisterQty,
   formatLocaleNumber,
+  normaliseUnit,
   parseLocaleDate,
   parseLocaleNumber,
 } from './parse';
@@ -24,6 +25,10 @@ function getDecimalStyle(buyer?: BuyerProfile): DecimalStyle {
   return buyer?.decimal || 'dot';
 }
 
+export function hasBlockingWarnings(flags: CheckFlag[]): boolean {
+  return flags.some((f) => f.severity === 'warning');
+}
+
 export function checkNotOnPage(ctx: CheckContext): CheckFlag[] {
   if (!checksConfig.checks.not_on_page.enabled) return [];
   const flags: CheckFlag[] = [];
@@ -33,7 +38,8 @@ export function checkNotOnPage(ctx: CheckContext): CheckFlag[] {
     if (gf && gf.sourceText && !gf.grounded && !gf.edited) {
       flags.push({
         id: 'not_on_page',
-        severity: 'review',
+        severity: 'warning',
+        title: 'Not found on page',
         message: `${fieldDef.label}: "${gf.sourceText}" was not found on the page.`,
         fieldKey: fieldDef.id,
       });
@@ -46,7 +52,8 @@ export function checkNotOnPage(ctx: CheckContext): CheckFlag[] {
       if (gf && gf.sourceText && !gf.grounded && !gf.edited) {
         flags.push({
           id: 'not_on_page',
-          severity: 'review',
+          severity: 'warning',
+          title: 'Not found on page',
           message: `Line ${lineIdx + 1} ${fieldDef.label}: "${gf.sourceText}" was not found on the page.`,
           fieldKey: `line:${lineIdx}:${fieldDef.id}`,
           lineIndex: lineIdx,
@@ -68,7 +75,8 @@ export function checkRequiredFields(ctx: CheckContext): CheckFlag[] {
     if (!gf || !gf.sourceText.trim()) {
       flags.push({
         id: 'required_fields',
-        severity: 'review',
+        severity: 'warning',
+        title: 'Missing required field',
         message: `${fieldDef.label} is missing from the PO.`,
         fieldKey: fieldDef.id,
       });
@@ -78,7 +86,8 @@ export function checkRequiredFields(ctx: CheckContext): CheckFlag[] {
   if (ctx.groundedLines.length === 0) {
     flags.push({
       id: 'required_fields',
-      severity: 'review',
+      severity: 'warning',
+      title: 'No line items',
       message: 'No line items were found on the PO.',
     });
     return flags;
@@ -91,7 +100,8 @@ export function checkRequiredFields(ctx: CheckContext): CheckFlag[] {
       if (!gf || !gf.sourceText.trim()) {
         flags.push({
           id: 'required_fields',
-          severity: 'review',
+          severity: 'warning',
+          title: 'Missing required field',
           message: `Line ${lineIdx + 1} is missing ${fieldDef.label}.`,
           fieldKey: `line:${lineIdx}:${fieldDef.id}`,
           lineIndex: lineIdx,
@@ -111,7 +121,8 @@ export function checkUnknownBuyer(ctx: CheckContext): CheckFlag[] {
     return [
       {
         id: 'unknown_buyer',
-        severity: 'review',
+        severity: 'warning',
+        title: 'Unknown buyer',
         message: `Unknown buyer "${buyerName}" — add their date and decimal format in config/buyers.json or confirm values.`,
         fieldKey: 'buyer_name',
       },
@@ -139,7 +150,8 @@ export function checkLineMath(ctx: CheckContext): CheckFlag[] {
     if (!qtyParsed.ok || !priceParsed.ok || !amtParsed.ok) {
       flags.push({
         id: 'line_math',
-        severity: 'review',
+        severity: 'warning',
+        title: 'Unreadable line numbers',
         message: `Line ${lineIdx + 1}: could not parse numbers (${qtyRaw}, ${priceRaw}, ${amtRaw}).`,
         fieldKey: `line:${lineIdx}:line_amount`,
         lineIndex: lineIdx,
@@ -152,7 +164,8 @@ export function checkLineMath(ctx: CheckContext): CheckFlag[] {
       const expectedStr = formatLocaleNumber(expected, decimal, 2);
       flags.push({
         id: 'line_math',
-        severity: 'review',
+        severity: 'warning',
+        title: 'Line math mismatch',
         message: `Line ${lineIdx + 1}: ${qtyRaw} x ${priceRaw} = ${expectedStr} but the PO says ${amtRaw}`,
         fieldKey: `line:${lineIdx}:line_amount`,
         lineIndex: lineIdx,
@@ -175,7 +188,8 @@ export function checkPoTotal(ctx: CheckContext): CheckFlag[] {
     return [
       {
         id: 'po_total',
-        severity: 'review',
+        severity: 'warning',
+        title: 'Unreadable PO total',
         message: `PO Total "${totalRaw}" could not be read as a number.`,
         fieldKey: 'total_amount',
       },
@@ -196,7 +210,8 @@ export function checkPoTotal(ctx: CheckContext): CheckFlag[] {
     return [
       {
         id: 'po_total',
-        severity: 'review',
+        severity: 'warning',
+        title: 'PO total mismatch',
         message: `Lines add up to ${sumStr} but the PO total says ${totalRaw}`,
         fieldKey: 'total_amount',
       },
@@ -211,12 +226,38 @@ export function checkUnitDzPcs(ctx: CheckContext): CheckFlag[] {
   if (!cfg.enabled) return [];
   const decimal = getDecimalStyle(ctx.buyerProfile);
   const targetUnit = fieldsConfig.register_unit || 'PCS';
+  const buyerName = ctx.groundedHeader.buyer_name?.sourceText?.trim().toLowerCase() || '';
   const flags: CheckFlag[] = [];
 
   ctx.groundedLines.forEach((line, lineIdx) => {
     const unitRaw = line.unit?.sourceText;
     const qtyRaw = line.qty?.sourceText;
-    if (!unitRaw || !qtyRaw) return;
+    if (!qtyRaw) return;
+
+    if (!unitRaw || !unitRaw.trim()) {
+      flags.push({
+        id: 'unit_dz_pcs',
+        severity: 'warning',
+        title: 'Missing unit',
+        message: `Line ${lineIdx + 1}: unit is missing — confirm whether quantity ${qtyRaw} is PCS or DZ.`,
+        fieldKey: `line:${lineIdx}:unit`,
+        lineIndex: lineIdx,
+      });
+      return;
+    }
+
+    const norm = normaliseUnit(unitRaw);
+    if (norm !== 'PCS' && norm !== 'DZ') {
+      flags.push({
+        id: 'unit_dz_pcs',
+        severity: 'warning',
+        title: 'Unrecognised unit',
+        message: `Line ${lineIdx + 1}: unit "${unitRaw}" is not PCS or DZ — confirm quantity in ${targetUnit}.`,
+        fieldKey: `line:${lineIdx}:unit`,
+        lineIndex: lineIdx,
+      });
+      return;
+    }
 
     const qtyParsed = parseLocaleNumber(qtyRaw, decimal);
     if (!qtyParsed.ok) return;
@@ -226,11 +267,36 @@ export function checkUnitDzPcs(ctx: CheckContext): CheckFlag[] {
       const pcsStr = formatLocaleNumber(conv.qtyPcs, 'dot', 0);
       flags.push({
         id: 'unit_dz_pcs',
-        severity: 'review',
-        message: `${qtyRaw} DZ = ${pcsStr} ${targetUnit}; your register uses ${targetUnit}`,
+        severity: 'note',
+        title: 'Converted from dozens',
+        message: `Converted ${qtyRaw} DZ = ${pcsStr} ${targetUnit}`,
         fieldKey: `line:${lineIdx}:unit`,
         lineIndex: lineIdx,
       });
+      return;
+    }
+
+    // Detect PCS unit printed at per-dozen price against baseline history
+    if (norm === 'PCS' && ctx.registerLookup && line.style_code?.sourceText && line.unit_price?.sourceText) {
+      const style = line.style_code.sourceText.trim().toLowerCase();
+      const priceParsed = parseLocaleNumber(line.unit_price.sourceText, decimal);
+      const prev =
+        ctx.registerLookup.lastPrices.get(`${buyerName}::${style}`) ||
+        ctx.registerLookup.lastPrices.get(`*::${style}`);
+      if (priceParsed.ok && prev && prev.unitPricePcs > 0) {
+        const ratio = priceParsed.value / prev.unitPricePcs;
+        if (ratio >= cfg.pcs_per_dz * 0.85 && ratio <= cfg.pcs_per_dz * 1.15) {
+          const prevStr = formatLocaleNumber(prev.unitPricePcs, decimal, 2);
+          flags.push({
+            id: 'unit_dz_pcs',
+            severity: 'warning',
+            title: 'Possible unit mismatch (PCS vs DZ)',
+            message: `Line ${lineIdx + 1} prints ${qtyRaw} PCS at ${line.unit_price.sourceText}, matching the per-dozen price (${cfg.pcs_per_dz}x last PCS price ${prevStr}). Confirm PCS vs DZ`,
+            fieldKey: `line:${lineIdx}:unit`,
+            lineIndex: lineIdx,
+          });
+        }
+      }
     }
   });
 
@@ -251,7 +317,8 @@ export function checkDateAmbiguous(ctx: CheckContext): CheckFlag[] {
       if (!parsed.ok || !ctx.buyerProfile) {
         flags.push({
           id: 'date_ambiguous',
-          severity: 'review',
+          severity: 'warning',
+          title: 'Ambiguous date',
           message: `${raw}: day and month are both 12 or less and the buyer date order is unknown. Please confirm`,
           fieldKey: def.id,
         });
@@ -259,15 +326,17 @@ export function checkDateAmbiguous(ctx: CheckContext): CheckFlag[] {
         const fmt = ctx.buyerProfile.date_order === 'MDY' ? 'MM/DD' : 'DD/MM';
         flags.push({
           id: 'date_ambiguous',
-          severity: 'review',
-          message: `${raw}: this buyer writes ${fmt}, so ${parsed.display}. Please confirm`,
+          severity: 'note',
+          title: 'Date format note',
+          message: `Read as ${parsed.display} (this buyer writes ${fmt})`,
           fieldKey: def.id,
         });
       }
     } else if (!parsed.ok) {
       flags.push({
         id: 'date_ambiguous',
-        severity: 'review',
+        severity: 'warning',
+        title: 'Unreadable date',
         message: `${def.label} "${raw}" could not be parsed as a date.`,
         fieldKey: def.id,
       });
@@ -291,7 +360,8 @@ export function checkShipAfterPo(ctx: CheckContext): CheckFlag[] {
     return [
       {
         id: 'ship_after_po',
-        severity: 'review',
+        severity: 'warning',
+        title: 'Ship date before PO date',
         message: `Ship Date (${shipRaw}) is before PO Date (${poRaw}).`,
         fieldKey: 'ship_date',
       },
@@ -310,7 +380,8 @@ export function checkDuplicatePo(ctx: CheckContext): CheckFlag[] {
     return [
       {
         id: 'duplicate_po',
-        severity: 'review',
+        severity: 'warning',
+        title: 'Duplicate PO number',
         message: `PO ${poRaw} is already in your register (row ${existingRow})`,
         fieldKey: 'po_number',
       },
@@ -352,7 +423,8 @@ export function checkPriceJump(ctx: CheckContext): CheckFlag[] {
       const prevStr = formatLocaleNumber(prev.unitPricePcs, decimal, 2);
       flags.push({
         id: 'price_jump',
-        severity: 'review',
+        severity: 'warning',
+        title: `Price ${dir} last order`,
         message: `Unit price ${priceRaw} is ${roundedPct}% ${dir} the last order (${prevStr})`,
         fieldKey: `line:${lineIdx}:unit_price`,
         lineIndex: lineIdx,
@@ -374,7 +446,8 @@ export function checkGstinFormat(ctx: CheckContext): CheckFlag[] {
       return [
         {
           id: 'gstin_format',
-          severity: 'review',
+          severity: 'warning',
+          title: 'Missing buyer GSTIN',
           message: `Buyer GSTIN is missing for Indian domestic buyer ${ctx.buyerProfile.name}.`,
           fieldKey: 'buyer_gstin',
         },
@@ -388,7 +461,8 @@ export function checkGstinFormat(ctx: CheckContext): CheckFlag[] {
     return [
       {
         id: 'gstin_format',
-        severity: 'review',
+        severity: 'warning',
+        title: 'Invalid GSTIN format',
         message: `Buyer GSTIN "${gstinRaw}" is invalid (expected 15-character GSTIN format).`,
         fieldKey: 'buyer_gstin',
       },

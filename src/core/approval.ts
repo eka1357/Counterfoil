@@ -47,7 +47,22 @@ export function markFirstOpenedInReview(
   };
 }
 
+export function accumulateActiveReviewMs(
+  doc: DocumentResult,
+  deltaMs: number,
+): DocumentResult {
+  if (doc.approvalStatus !== 'pending_approval') return doc;
+  if (!Number.isFinite(deltaMs) || deltaMs <= 0) return doc;
+  return {
+    ...doc,
+    activeReviewMs: (doc.activeReviewMs || 0) + Math.round(deltaMs),
+  };
+}
+
 export function computeReviewDurationMs(doc: DocumentResult, decidedAtIso: string): number {
+  if (typeof doc.activeReviewMs === 'number' && doc.activeReviewMs > 0) {
+    return Math.round(doc.activeReviewMs);
+  }
   if (!doc.firstOpenedInReviewAt) {
     return doc.reviewDurationMs || 0;
   }

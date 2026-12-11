@@ -238,3 +238,46 @@ export function convertToRegisterQty(
   }
   return { qtyPcs: qty, unit, convertedFromDz: false };
 }
+
+export function formatSavedAsValue(
+  raw: string | undefined | null,
+  type: 'text' | 'number' | 'date',
+  buyerProfile?: BuyerProfile,
+  options?: { currency?: string; includeCurrency?: boolean },
+): string {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return '—';
+
+  if (type === 'date') {
+    const parsed = parseLocaleDate(trimmed, buyerProfile);
+    if (parsed.ok && parsed.display) return parsed.display;
+    if (parsed.ambiguous) return 'Needs confirmation';
+    return 'Invalid date';
+  }
+
+  if (type === 'number') {
+    const parsed = parseLocaleNumber(trimmed, buyerProfile?.decimal || 'dot');
+    if (!parsed.ok) return 'Invalid number';
+    const formatted = formatLocaleNumber(parsed.value, 'dot', 2);
+    if (options?.includeCurrency && options.currency?.trim()) {
+      return `${options.currency.trim()} ${formatted}`;
+    }
+    return formatted;
+  }
+
+  return trimmed;
+}
+
+export function formatLocalDateTime(iso: string | undefined | null): string {
+  if (!iso || !iso.trim()) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  });
+}

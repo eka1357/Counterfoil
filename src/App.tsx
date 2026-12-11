@@ -10,13 +10,14 @@ import {
   BarChart3,
 } from 'lucide-react';
 import {
+  accumulateActiveReviewMs,
   approveAllPassedChecks,
   approveDocument,
   markFirstOpenedInReview,
   rejectDocument,
 } from './core/approval';
 import { clearExtractionCache, countCachedEntries } from './core/cache';
-import { runAllChecks } from './core/checks';
+import { hasBlockingWarnings, runAllChecks } from './core/checks';
 import {
   clearOwnerReviewEvents,
   loadOwnerReviewEvents,
@@ -139,7 +140,7 @@ export default function App() {
         return {
           ...doc,
           flags: nextFlags,
-          status: nextFlags.length === 0 ? 'checks_passed' : 'needs_review',
+          status: hasBlockingWarnings(nextFlags) ? 'needs_review' : 'checks_passed',
         };
       }),
     );
@@ -279,6 +280,12 @@ export default function App() {
     );
   }, []);
 
+  const handleAddActiveReviewTime = useCallback((docId: string, deltaMs: number) => {
+    setDocuments((prev) =>
+      prev.map((d) => (d.id === docId ? accumulateActiveReviewMs(d, deltaMs) : d)),
+    );
+  }, []);
+
   const persistDecision = useCallback(
     async (updatedDoc: DocumentResult) => {
       const ev = toOwnerReviewEvent(updatedDoc);
@@ -413,7 +420,7 @@ export default function App() {
         return {
           ...doc,
           flags: nextFlags,
-          status: nextFlags.length === 0 ? 'checks_passed' : 'needs_review',
+          status: hasBlockingWarnings(nextFlags) ? 'needs_review' : 'checks_passed',
         };
       }),
     );
@@ -540,6 +547,7 @@ export default function App() {
             approverName={settings.approverName}
             onSelectDoc={setSelectedDocId}
             onMarkOpenedInReview={handleMarkOpenedInReview}
+            onAddActiveReviewTime={handleAddActiveReviewTime}
             onApproveDoc={handleApproveDoc}
             onRejectDoc={handleRejectDoc}
             onBulkApprovePassed={handleBulkApprovePassed}

@@ -1,6 +1,6 @@
 # Evaluation Results (`docs/EVAL.md`)
 
-_Generated automatically on 2026-12-11T12:04:24.183Z. Never hand-edit these numbers._
+_Generated automatically on 2026-12-11T15:45:52.237Z. Never hand-edit these numbers._
 
 ## Summary
 
@@ -13,18 +13,18 @@ _Generated automatically on 2026-12-11T12:04:24.183Z. Never hand-edit these numb
 | Line-item accuracy | 100.0% |
 | Planted mistakes caught | 9 / 9 (missed: 0) |
 | **False passes** (Checked with wrong value) | **0** |
-| Seconds per document | 1.72 s |
+| Seconds per document | 1.67 s |
 
 ## Per-document breakdown
 
 | Document | Buyer | Planted mistake | Status | Fields | Lines | Flags | False passes |
 |---|---|---|---|---|---|---|---|
-| HL-2701_HarborLane.pdf | US | — | needs_review | 22/22 | 2/2 | unit_dz_pcs, date_ambiguous | 0 |
-| HL-2702_HarborLane.pdf | US | — | needs_review | 34/34 | 4/4 | unit_dz_pcs | 0 |
+| HL-2701_HarborLane.pdf | US | — | checks_passed | 22/22 | 2/2 | unit_dz_pcs, date_ambiguous | 0 |
+| HL-2702_HarborLane.pdf | US | — | checks_passed | 34/34 | 4/4 | unit_dz_pcs | 0 |
 | HL-2703_HarborLane.pdf | US | — | checks_passed | 16/16 | 1/1 | — | 0 |
-| HL-2704_HarborLane.pdf | US | — | needs_review | 40/40 | 5/5 | unit_dz_pcs | 0 |
-| HL-2705_HarborLane.pdf | US | — | needs_review | 28/28 | 3/3 | unit_dz_pcs | 0 |
-| HL-2706_HarborLane.pdf | US | — | needs_review | 46/46 | 6/6 | unit_dz_pcs | 0 |
+| HL-2704_HarborLane.pdf | US | — | checks_passed | 40/40 | 5/5 | unit_dz_pcs | 0 |
+| HL-2705_HarborLane.pdf | US | — | checks_passed | 28/28 | 3/3 | unit_dz_pcs | 0 |
+| HL-2706_HarborLane.pdf | US | — | checks_passed | 46/46 | 6/6 | unit_dz_pcs | 0 |
 | NW-2711_Nordwerk.pdf | DE | — | checks_passed | 28/28 | 3/3 | — | 0 |
 | NW-2712_Nordwerk.pdf | DE | — | checks_passed | 22/22 | 2/2 | — | 0 |
 | NW-2713_Nordwerk.pdf | DE | — | checks_passed | 40/40 | 5/5 | — | 0 |
@@ -44,7 +44,7 @@ _Generated automatically on 2026-12-11T12:04:24.183Z. Never hand-edit these numb
 | KF-2792_TotalMismatch.pdf | GB | po_total | needs_review | 22/22 | 2/2 | po_total | 0 |
 | PO-8812_DuplicatePO.pdf | US | duplicate_po | needs_review | 16/16 | 1/1 | duplicate_po | 0 |
 | MO-2794_AmbiguousDate.pdf | UNKNOWN | date_ambiguous | needs_review | 16/16 | 1/1 | unknown_buyer, date_ambiguous | 0 |
-| HL-2795_DozensUnit.pdf | US | unit_dz_pcs | needs_review | 16/16 | 1/1 | unit_dz_pcs | 0 |
+| HL-2795_DozensUnit.pdf | US | unit_dz_pcs | needs_review | 16/16 | 1/1 | unit_dz_pcs, price_jump | 0 |
 | KF-2796_PriceJump.pdf | GB | price_jump | needs_review | 16/16 | 1/1 | price_jump | 0 |
 | SG-2797_MissingShipDate.pdf | IN | required_fields | needs_review | 15/15 | 1/1 | required_fields | 0 |
 | SG-2798_InvalidGSTIN.pdf | IN | gstin_format | needs_review | 16/16 | 1/1 | gstin_format | 0 |
@@ -52,7 +52,7 @@ _Generated automatically on 2026-12-11T12:04:24.183Z. Never hand-edit these numb
 
 ## Held-out set
 
-_Generated automatically on 2026-12-11T12:04:45.357Z (seed `20261211`, 10 unseen POs, single run with no post-eval tuning). Never hand-edit these numbers._
+_Generated automatically on 2026-12-11T15:46:15.437Z (seed `20261211`, 10 unseen POs, single run with no post-eval tuning). Never hand-edit these numbers._
 
 ### Summary (Held-out set)
 
@@ -65,13 +65,13 @@ _Generated automatically on 2026-12-11T12:04:45.357Z (seed `20261211`, 10 unseen
 | Line-item accuracy | 100.0% |
 | Planted mistakes caught | 3 / 3 (missed: 0) |
 | **False passes** (Checked with wrong value) | **0** |
-| Seconds per document | 1.78 s |
+| Seconds per document | 1.72 s |
 
 ### Per-document breakdown (Held-out set)
 
 | Document | Buyer | Planted mistake | Status | Fields | Lines | Flags | False passes |
 |---|---|---|---|---|---|---|---|
-| HO-9101_HarborLane.pdf | US | — | needs_review | 28/28 | 3/3 | unit_dz_pcs | 0 |
+| HO-9101_HarborLane.pdf | US | — | checks_passed | 28/28 | 3/3 | unit_dz_pcs | 0 |
 | HO-9102_Nordwerk.pdf | DE | — | checks_passed | 22/22 | 2/2 | — | 0 |
 | HO-9103_KestrelFinch.pdf | GB | — | checks_passed | 22/22 | 2/2 | — | 0 |
 | HO-9104_Saptagiri.pdf | IN | — | checks_passed | 22/22 | 2/2 | — | 0 |

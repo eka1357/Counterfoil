@@ -4,6 +4,7 @@ import {
   MissingApproverError,
   MissingRejectionReasonError,
   UnapprovedRowError,
+  accumulateActiveReviewMs,
   approveAllPassedChecks,
   approveDocument,
   markFirstOpenedInReview,
@@ -200,6 +201,19 @@ describe('Day-2 approval gate & register enforcement', () => {
     const audit = buildAuditLog([corrected], 'Order_Register.xlsx');
     expect(audit.documents[0].reviewDurationMs).toBe(90000);
     expect(audit.documents[0].approval?.edits[0].to).toBe('Net 60 Days');
+
+    // Active review timer overrides wall-clock span when tracked, and stops accumulating after approval
+    const tracked = accumulateActiveReviewMs(
+      accumulateActiveReviewMs(opened, 12000),
+      8000,
+    );
+    const approvedTracked = approveDocument(tracked, {
+      approverName: 'Asha Rao',
+      timestamp: '2026-12-11T09:00:00Z',
+    });
+    expect(approvedTracked.reviewDurationMs).toBe(20000);
+    const afterApproval = accumulateActiveReviewMs(approvedTracked, 5000);
+    expect(afterApproval.activeReviewMs).toBe(20000);
   });
 });
 

@@ -3,6 +3,7 @@ import {
   Check,
   CheckCheck,
   AlertTriangle,
+  Info,
   ChevronLeft,
   ChevronRight,
   Pencil,
@@ -12,7 +13,12 @@ import {
   FileText,
 } from 'lucide-react';
 import { checksConfig, fieldsConfig, findBuyerProfile } from '../config';
-import { convertToRegisterQty, parseLocaleNumber } from '../core/parse';
+import {
+  convertToRegisterQty,
+  formatLocalDateTime,
+  formatSavedAsValue,
+  parseLocaleNumber,
+} from '../core/parse';
 import type { DocumentResult, GroundedField } from '../core/types';
 import { PdfViewer } from './PdfViewer';
 import { ApprovalBadge, StatusBadge } from './StatusBadge';
@@ -23,6 +29,7 @@ interface ReviewScreenProps {
   approverName: string;
   onSelectDoc: (docId: string) => void;
   onMarkOpenedInReview: (docId: string) => void;
+  onAddActiveReviewTime: (docId: string, deltaMs: number) => void;
   onApproveDoc: (docId: string) => { ok: boolean; message?: string };
   onRejectDoc: (docId: string, reason: string) => { ok: boolean; message?: string };
   onBulkApprovePassed: () => { ok: boolean; message: string };
@@ -51,6 +58,7 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({
   approverName,
   onSelectDoc,
   onMarkOpenedInReview,
+  onAddActiveReviewTime,
   onApproveDoc,
   onRejectDoc,
   onBulkApprovePassed,
@@ -81,16 +89,49 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({
     setRejectReason('');
     if (doc) {
       onMarkOpenedInReview(doc.id);
-      const firstFlagKey = doc.flags.find((f) => f.fieldKey)?.fieldKey;
+      const firstWarningKey = doc.flags.find((f) => f.severity === 'warning' && f.fieldKey)?.fieldKey;
+      const firstFlagKey = firstWarningKey || doc.flags.find((f) => f.fieldKey)?.fieldKey;
       setSelectedFieldKey(firstFlagKey || 'po_number');
     }
   }, [doc?.id, onMarkOpenedInReview]);
+
+  useEffect(() => {
+    if (!doc || doc.status === 'error' || doc.approvalStatus !== 'pending_approval') return;
+    let lastTick = typeof document !== 'undefined' && document.visibilityState === 'hidden' ? null : Date.now();
+
+    const flush = () => {
+      if (lastTick === null) return;
+      const now = Date.now();
+      const delta = now - lastTick;
+      lastTick = now;
+      if (delta > 0) {
+        onAddActiveReviewTime(doc.id, delta);
+      }
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        flush();
+        lastTick = null;
+      } else {
+        lastTick = Date.now();
+      }
+    };
+
+    const interval = window.setInterval(flush, 1000);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      flush();
+    };
+  }, [doc?.id, doc?.status, doc?.approvalStatus, onAddActiveReviewTime]);
 
   const flaggedFieldKeys = useMemo(() => {
     const set = new Set<string>();
     if (!doc) return set;
     for (const flag of doc.flags) {
-      if (flag.fieldKey) set.add(flag.fieldKey);
+      if (flag.severity === 'warning' && flag.fieldKey) set.add(flag.fieldKey);
     }
     return set;
   }, [doc]);
@@ -226,6 +267,16 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({
   const pcsPerDz = checksConfig.checks.unit_dz_pcs.pcs_per_dz;
   const approverMissing = !approverName.trim();
   const hasEdits = doc.edits.length > 0;
+  const warnings = doc.flags.filter((f) => f.severity === 'warning');
+  const notes = doc.flags.filter((f) => f.severity === 'note');
+  const checksHeading =
+    warnings.length === 0 && notes.length === 0
+      ? 'Checks (All passed)'
+      : warnings.length === 0
+        ? `Checks (All passed · ${notes.length} note${notes.length === 1 ? '' : 's'})`
+        : `Checks (${warnings.length} warning${warnings.length === 1 ? '' : 's'}${
+            notes.length > 0 ? ` · ${notes.length} note${notes.length === 1 ? '' : 's'}` : ''
+          })`;
 
   return (
     <div className="max-w-[1440px] mx-auto space-y-3">
@@ -427,7 +478,7 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({
                   {doc.approval.action}
                 </span>
                 by <span className="font-medium">{doc.approval.approverName}</span> at{' '}
-                <span className="font-mono-tabular">{doc.approval.timestamp}</span>
+                <span className="font-mono-tabular">{formatLocalDateTime(doc.approval.timestamp)}</span>
                 {doc.approval.reason && (
                   <span className="block text-[var(--error)] mt-0.5">
                     Reason: {doc.approval.reason}
@@ -451,42 +502,68 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({
           {/* Reasons list */}
           {doc.status !== 'error' && (
             <section className="bg-[var(--surface)] border border-[var(--rule)] rounded-[4px] p-4">
-              <h2 className="text-[14px] font-semibold mb-2">
-                Checks ({doc.flags.length === 0 ? 'All passed' : `${doc.flags.length} flag${doc.flags.length === 1 ? '' : 's'}`})
-              </h2>
+              <h2 className="text-[14px] font-semibold mb-2">{checksHeading}</h2>
 
-              {doc.flags.length === 0 ? (
+              {warnings.length === 0 && notes.length === 0 ? (
                 <div className="flex items-center gap-2 text-[13px] text-[var(--ok)]">
-                  <Check className="w-4 h-4" />
+                  <Check className="w-4 h-4 shrink-0" />
                   <span>
                     Every value was found on the page and all arithmetic &amp; rules passed. Still
                     requires human approval before writing to Excel.
                   </span>
                 </div>
               ) : (
-                <ul className="space-y-1.5">
-                  {doc.flags.map((flag, idx) => (
-                    <li key={`${flag.id}-${idx}`}>
-                      <button
-                        type="button"
-                        onClick={() => flag.fieldKey && setSelectedFieldKey(flag.fieldKey)}
-                        className={`w-full text-left px-3 py-2 rounded-[4px] border text-[13px] flex items-start gap-2 ledger-transition ${
-                          flag.fieldKey && flag.fieldKey === selectedFieldKey
-                            ? 'bg-[var(--review-bg)] border-[var(--accent)]'
-                            : 'bg-[var(--review-bg)] border-[#E8D5A7] hover:border-[var(--review)]'
-                        }`}
-                      >
-                        <AlertTriangle className="w-4 h-4 text-[var(--review)] shrink-0 mt-0.5" />
-                        <div className="min-w-0">
-                          <span className="font-mono-tabular text-[11px] uppercase tracking-wide text-[#6E4911] mr-2">
-                            [{flag.id}]
-                          </span>
-                          <span className="text-[var(--ink)]">{flag.message}</span>
-                        </div>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
+                <div className="space-y-2">
+                  {warnings.length === 0 && (
+                    <div className="flex items-center gap-2 text-[13px] text-[var(--ok)]">
+                      <Check className="w-4 h-4 shrink-0" />
+                      <span>
+                        All checks passed. Review the note{notes.length === 1 ? '' : 's'} below and
+                        approve when ready.
+                      </span>
+                    </div>
+                  )}
+
+                  <ul className="space-y-1.5">
+                    {[...warnings, ...notes].map((flag, idx) => {
+                      const isWarning = flag.severity === 'warning';
+                      const isSelected = Boolean(flag.fieldKey && flag.fieldKey === selectedFieldKey);
+                      return (
+                        <li key={`${flag.id}-${idx}`}>
+                          <button
+                            type="button"
+                            onClick={() => flag.fieldKey && setSelectedFieldKey(flag.fieldKey)}
+                            className={`w-full text-left px-3 py-2 rounded-[4px] border text-[13px] flex items-start gap-2 ledger-transition ${
+                              isWarning
+                                ? isSelected
+                                  ? 'bg-[var(--review-bg)] border-[var(--accent)]'
+                                  : 'bg-[var(--review-bg)] border-[#E8D5A7] hover:border-[var(--review)]'
+                                : isSelected
+                                  ? 'bg-[#EAF1F8] border-[var(--accent)]'
+                                  : 'bg-[#F7F6F2] border-[var(--rule)] hover:border-[#C5C2B8]'
+                            }`}
+                          >
+                            {isWarning ? (
+                              <AlertTriangle className="w-4 h-4 text-[var(--review)] shrink-0 mt-0.5" />
+                            ) : (
+                              <Info className="w-4 h-4 text-[var(--accent)] shrink-0 mt-0.5" />
+                            )}
+                            <div className="min-w-0">
+                              <span
+                                className={`font-semibold mr-1.5 ${
+                                  isWarning ? 'text-[#6E4911]' : 'text-[var(--ink)]'
+                                }`}
+                              >
+                                {flag.title}:
+                              </span>
+                              <span className="text-[var(--ink)]">{flag.message}</span>
+                            </div>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
               )}
             </section>
           )}
@@ -507,6 +584,7 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({
                 <tr>
                   <th className="px-3 py-1.5 font-medium">Field</th>
                   <th className="px-3 py-1.5 font-medium">Printed value</th>
+                  <th className="px-3 py-1.5 font-medium">Saved as</th>
                   <th className="px-3 py-1.5 font-medium">Page</th>
                   <th className="px-3 py-1.5 font-medium w-16 text-right">Edit</th>
                 </tr>
@@ -517,6 +595,10 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({
                   const isSelected = selectedFieldKey === def.id;
                   const isFlagged = flaggedFieldKeys.has(def.id);
                   const isEditingThis = editing?.fieldKey === def.id;
+                  const savedAs = formatSavedAsValue(gf?.sourceText, def.type, buyerProfile, {
+                    currency: doc.groundedHeader.currency?.sourceText,
+                    includeCurrency: def.id === 'total_amount',
+                  });
 
                   return (
                     <tr
@@ -583,6 +665,9 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({
                         ) : (
                           <span className="text-[var(--ink-muted)] italic">Not on page</span>
                         )}
+                      </td>
+                      <td className="px-3 py-1.5 font-mono-tabular text-[12px] text-[var(--ink-muted)]">
+                        {savedAs}
                       </td>
                       <td className="px-3 py-1.5 font-mono-tabular text-[12px] text-[var(--ink-muted)]">
                         {gf?.grounded && gf.page ? `p.${gf.page}` : gf?.sourceText ? 'Unmatched' : '—'}

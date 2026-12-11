@@ -309,8 +309,6 @@ function buildSpecs(): SampleGroundTruth[] {
         line_amount: formatDotNumber(amt),
       });
     }
-    const hasDz = item.units.includes('DZ');
-    const isAmbiguousDate = item.poDate === '03/04/2027';
     specs.push({
       id: `sample-${specs.length + 1}`,
       fileName: `${item.po}_HarborLane.pdf`,
@@ -334,7 +332,7 @@ function buildSpecs(): SampleGroundTruth[] {
       },
       lines,
       plantedMistake: null,
-      expectedStatus: hasDz || isAmbiguousDate ? 'needs_review' : 'checked',
+      expectedStatus: 'checked',
     });
   });
 
@@ -687,7 +685,7 @@ function buildSpecs(): SampleGroundTruth[] {
     expectedStatus: 'needs_review',
   });
 
-  // 26: unit_dz_pcs (Harbor Lane Apparel Inc. — 50 DZ)
+  // 26: unit_dz_pcs (Harbor Lane Apparel Inc. — 50 PCS printed at per-dozen price $78.00 vs $6.50 PCS baseline)
   specs.push({
     id: 'sample-26',
     fileName: 'HL-2795_DozensUnit.pdf',
@@ -714,14 +712,14 @@ function buildSpecs(): SampleGroundTruth[] {
         style_code: 'ST-4471',
         description: 'Organic Cotton Crew Tee',
         qty: '50',
-        unit: 'DZ',
+        unit: 'PCS',
         unit_price: '78.00',
         line_amount: '3,900.00',
       },
     ],
     plantedMistake: {
       checkId: 'unit_dz_pcs',
-      description: '50 DZ converts to 600 PCS in the register',
+      description: '50 PCS printed at per-dozen price ($78.00 vs 12x $6.50 last PCS price)',
     },
     expectedStatus: 'needs_review',
   });
