@@ -68,7 +68,7 @@ The bold column is the one that matters: a wrong value that slips through marked
 
 I track four numbers: field accuracy, line accuracy, planted mistakes caught, and **false passes**, meaning rows marked "Checked" that hold a wrong value. False passes are the ones that hurt the owner, so the target is zero.
 
-**Time saved.** TODO(Eka): `[X]` minutes per PO by hand, measured by stopwatch on 10 sample POs (see `docs/BASELINE.md`). The app calculates weekly hours saved as *(POs approved x manual minutes per PO - measured review time) / 60*. Review time is measured on screen, never assumed. Until the baseline is entered, the app says "Needs baseline" instead of guessing.
+**Time saved.** Counterfoil takes about 2 seconds to read a PO, and the app measures how long a person actually spends reviewing each one. The other half of the sum, how long the team takes to type a PO by hand today, should come from the client's own people rather than from me typing synthetic POs, so it is measured during the shadow week (section 4) and entered once in Settings. The app then calculates weekly hours saved as *(POs approved x manual minutes per PO - measured review time) / 60*. Until that baseline exists, it says "Needs baseline" instead of guessing.
 
 **Honest limits.** Every test PO came from the same generator, so 100% means "accurate on clean digital POs it hasn't seen before", not "accurate on anything a buyer might send". I also adjusted the prompt and one sample price after early runs on the main set (recorded in the AI log); the held-out set was untouched. Real layouts and scans are the open risk, which is exactly what the shadow week below is for.
 
@@ -137,13 +137,12 @@ Sizes come from RevenueBase's public list of Bangalore clothing exporters (Novem
 >
 > Thanks,
 > Eka
-> TODO(Eka): phone number
 
 **60-second demo script**
 
 | Time | Say | Show |
 |---|---|---|
-| 0:00 | "Your team gets buyer POs as PDFs and types each one into this Excel. That's about [X] minutes a PO, and the costly mistakes are small ones." | A PO next to the register |
+| 0:00 | "Your team gets buyer POs as PDFs and types each one into this Excel, line by line. The costly mistakes are small ones." | A PO next to the register |
 | 0:10 | "Watch. I drop today's POs and our register in." | Drop the files; rows appear in about 2 seconds each |
 | 0:20 | "Green means every check passed. Click any number and it shows you exactly where it is on the PDF." | Click a quantity; the page zooms to it |
 | 0:30 | "This one is yellow. Line 3 says 120 times 85 is 12,000. It's 10,200. It was caught before it reached your sheet." | The line-maths warning |
@@ -179,10 +178,10 @@ Sizes come from RevenueBase's public list of Bangalore clothing exporters (Novem
 **Tools and plans used**
 
 - **Antigravity CLI 1.5.16** with Gemini 4 Hydrogen, signed in on a Google AI Pro trial account (not my main account). It wrote most of the code from my specs.
-- **Claude (claude.ai)** helped me pick the problem, wrote the planning docs and build prompts, reviewed every build step and the live UI in a browser, found the 10 businesses above, and drafted this README. TODO(Eka): plan.
+- **Claude (claude.ai, Pro plan)** helped me pick the problem, wrote the planning docs and build prompts, reviewed every build step and the live UI in a browser, found the 10 businesses above, and drafted this README.
 - **Inside the product:** Gemini API free tier (`gemini-3.5-flash-lite`) for the demo, Ollama `qwen2.5:7b` for Local mode.
 
-The rules asked for free plans only. I've listed exactly what I used so you can judge that for yourself.
+The rules asked for free plans only. Two of my tools were on paid tiers: Claude Pro, and a Google AI Pro trial for Antigravity. Everything inside the product runs on free tiers. I'm stating this plainly so you can judge it yourself.
 
 **Key prompts:** the planning docs ([AGENTS.md](AGENTS.md), [PRODUCT.md](PRODUCT.md), [ARCHITECTURE.md](ARCHITECTURE.md), [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)) and the build prompt ([AI_STUDIO_PROMPT.md](AI_STUDIO_PROMPT.md)) were the main instructions. Every later prompt and its outcome is in [docs/AI_LOG.md](docs/AI_LOG.md).
 
@@ -197,7 +196,14 @@ The rules asked for free plans only. I've listed exactly what I used so you can 
 - A stale dev server kept serving an old file and the page went blank while all tests passed. Since then every change is checked in a browser, not just by tests.
 - The build baked the developer's model name into the production bundle. Fixed in `vite.config.ts`.
 
-**What I did myself:** chose problem D and decided to build fresh rather than reuse an older project; set up the API key, Ollama and the Vercel deployment; ran the app, the local eval and the Wi-Fi-off test; measured the manual baseline. TODO(Eka): add your own notes on what you decided and changed.
+**What I did myself**
+
+- Picked problem D and decided to build a fresh project rather than reuse an older one.
+- Chose to build locally in Antigravity instead of Google AI Studio, so the repo, tests, eval and a local model would all run on my own machine.
+- Set up the Gemini key, installed Ollama with `qwen2.5:7b`, and ran Local mode and its eval on my laptop.
+- Set up the GitHub repo and deployed the app on Vercel's free plan.
+- Drove each build step, checked the result in the running app before moving on, and fixed environment problems along the way: a retired model name in my config, the wrong Ollama model tag, and a stale dev server.
+- Decided to measure the manual baseline with the client's own team during the shadow week, rather than timing myself on synthetic POs.
 
 ## How to run
 
