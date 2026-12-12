@@ -1,0 +1,55 @@
+1
+00:00:04,300 --> 00:00:13,700
+Ops teams retype every buyer PO into Excel by hand.
+
+2
+00:00:14,400 --> 00:00:33,733
+6 POs read in about 2.3 seconds each.
+
+3
+00:00:34,433 --> 00:00:44,911
+The AI only points at text on the page.
+
+4
+00:00:45,211 --> 00:00:55,133
+Code reads it: 03/04/2027 is saved as 4 Mar 2027.
+
+5
+00:00:55,733 --> 00:01:05,167
+Yellow means something is actually wrong.
+
+6
+00:01:05,767 --> 00:01:14,622
+Owner's request: nothing is saved until a person approves.
+
+7
+00:01:14,922 --> 00:01:22,167
+Only approved rows can be downloaded.
+
+8
+00:01:22,767 --> 00:01:27,092
+Review time is measured.
+
+9
+00:01:27,292 --> 00:01:34,600
+The manual baseline comes from the team's first week.
+
+10
+00:01:35,200 --> 00:01:42,149
+Cloud 30 POs: 100.0% accurate, 9 / 9 mistakes caught.
+
+11
+00:01:42,449 --> 00:01:49,475
+Held-out 10 POs: 100.0% accurate, 3 / 3 mistakes caught.
+
+12
+00:01:49,775 --> 00:01:53,917
+Local CPU: 72.3% fields, 9 / 9 mistakes caught.
+
+13
+00:01:54,167 --> 00:01:57,417
+Wrong values marked Checked: 0
+
+14
+00:01:58,067 --> 00:02:22,300
+Local mode: nothing leaves this laptop.

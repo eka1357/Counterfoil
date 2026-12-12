@@ -1,6 +1,6 @@
 # PROGRESS.md
 
-_Last updated: 11 Dec 2026_
+_Last updated: 12 Dec 2026_
 
 ## Done
 - Problem D picked and confirmed to NiyamKavach (10 Dec).
@@ -37,9 +37,12 @@ _Last updated: 11 Dec 2026_
   - **Inline approver prompt & live link**:
     - Added inline `"Who's approving?"` prompt in the Review action bar (`ReviewScreen.tsx` & `App.tsx`) on first Approve / Correct / Reject / Approve-all when no approver name is set — saves the name to Settings and completes the action in one click, while keeping `MissingApproverError` enforcement intact.
     - Added live deployment URL `https://counterfoil-gray.vercel.app/` to `README.md`.
+  - **Automated 3-minute demo video pipeline (`scripts/video/record.ts`, `scripts/video/build.ts`)**:
+    - Recorded real live runs from `http://localhost:5173` (Cloud `gemini-3.5-flash-lite`: 6 POs in `2.26 s/doc` avg; Local Ollama `qwen2.5:7b` on `PO-8812_DuplicatePO.pdf`: `199.65s`, network audit confirmed only `localhost:5173` and `localhost:11434` contacted).
+    - Built `demo/counterfoil-demo.mp4` (1920x1080, 30 fps, H.264 CRF 20, `150.60s`, `5.77 MB`, silent), `demo/captions.srt`, `demo/voiceover.md`, `demo/scenes.json`, and `demo/README.md`; ignored `demo/*.mp4`, `demo/*.webm`, and `demo/frames/` in `.gitignore`.
 
 ## Next
-- **M8**: Enter measured stopwatch baseline in `checks.json`, demo video, outreach.
+- **M8**: Record narration from `demo/voiceover.md` (`voice.m4a` -> mux), add video link to `README.md`, send outreach.
 
 ## Blockers / open
 - Measure stopwatch manual minutes/PO over 10 fixtures and enter in `config/checks.json` + `src/config/checks.json` (`docs/BASELINE.md`).

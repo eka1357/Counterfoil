@@ -8,3 +8,6 @@ dist/
 coverage/
 tsconfig.tsbuildinfo
 *.tsbuildinfo
+demo/*.mp4
+demo/*.webm
+demo/frames/

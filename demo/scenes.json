@@ -1,0 +1,143 @@
+{
+  "rawVideoPath": "demo/raw-recording.webm",
+  "rawVideoDurationSec": 322.76,
+  "captureMode": "playwright",
+  "recordedAt": "2026-12-12T03:13:02.427Z",
+  "zoomFactor": 1.1,
+  "metrics": {
+    "measuredAvgSecPerDoc": 2.26,
+    "measuredAvgSecText": "avg 2.26 s/doc",
+    "proofTabs": [
+      {
+        "label": "Cloud · 30 POs",
+        "fieldAccuracy": "100.0%",
+        "lineAccuracy": "100.0%",
+        "mistakesCaught": "9 / 9 (missed: 0)",
+        "falsePasses": "0",
+        "secondsPerDoc": "1.67 s"
+      },
+      {
+        "label": "Cloud · 10 Held-out POs",
+        "fieldAccuracy": "100.0%",
+        "lineAccuracy": "100.0%",
+        "mistakesCaught": "3 / 3 (missed: 0)",
+        "falsePasses": "0",
+        "secondsPerDoc": "1.72 s"
+      },
+      {
+        "label": "Local · 30 POs",
+        "fieldAccuracy": "72.3%",
+        "lineAccuracy": "31.6%",
+        "mistakesCaught": "9 / 9 (missed: 0)",
+        "falsePasses": "0",
+        "secondsPerDoc": "261.99 s"
+      }
+    ],
+    "localHosts": [
+      {
+        "host": "localhost:5173",
+        "count": 1,
+        "sampleUrls": [
+          "http://localhost:5173/node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs"
+        ]
+      },
+      {
+        "host": "localhost:11434",
+        "count": 1,
+        "sampleUrls": [
+          "http://localhost:11434/api/chat"
+        ]
+      }
+    ],
+    "localWaitRawSec": 199.518,
+    "localPoDurationText": "199.65s",
+    "localPoStatusText": "Needs review"
+  },
+  "scenes": [
+    {
+      "id": 1,
+      "name": "Title card",
+      "kind": "static",
+      "durationSec": 4,
+      "cardPath": "demo/frames/card-title.png"
+    },
+    {
+      "id": 2,
+      "name": "Problem",
+      "kind": "static",
+      "durationSec": 10,
+      "cardPath": "demo/frames/card-problem.png"
+    },
+    {
+      "id": 3,
+      "name": "Add POs",
+      "kind": "video",
+      "startSec": 0.458,
+      "endSec": 20.459
+    },
+    {
+      "id": 4,
+      "name": "Review",
+      "kind": "video",
+      "startSec": 20.459,
+      "endSec": 41.844,
+      "subCues": {
+        "scene4bSec": 31.487
+      }
+    },
+    {
+      "id": 5,
+      "name": "Real problem",
+      "kind": "video",
+      "startSec": 41.844,
+      "endSec": 51.858
+    },
+    {
+      "id": 6,
+      "name": "Day-2 change",
+      "kind": "video",
+      "startSec": 51.858,
+      "endSec": 68.857,
+      "subCues": {
+        "scene6bSec": 61.163
+      }
+    },
+    {
+      "id": 7,
+      "name": "Owner",
+      "kind": "video",
+      "startSec": 68.857,
+      "endSec": 81.282
+    },
+    {
+      "id": 8,
+      "name": "Proof",
+      "kind": "video",
+      "startSec": 81.282,
+      "endSec": 104.022,
+      "subCues": {
+        "proofTab1Sec": 83.945,
+        "proofTab2Sec": 88.681,
+        "proofTab3Sec": 96.007
+      }
+    },
+    {
+      "id": 9,
+      "name": "Local mode",
+      "kind": "video",
+      "startSec": 104.022,
+      "endSec": 319.782,
+      "subCues": {
+        "localWaitStartSec": 112.709,
+        "localWaitEndSec": 312.227
+      }
+    },
+    {
+      "id": 10,
+      "name": "End card",
+      "kind": "static",
+      "durationSec": 8,
+      "cardPath": "demo/frames/card-end.png"
+    }
+  ]
+}
