@@ -7,7 +7,7 @@ Take-home task for NiyamKavach AI Labs (Associate, AI Enablement). I picked **pr
 | | |
 |---|---|
 | **Live demo** | https://counterfoil-gray.vercel.app/ (made-up sample data only: click **Try with sample POs**) |
-| **3-minute video** | TODO(Eka): add link |
+| **Demo video (2:37)** | https://youtu.be/7UlpFRGUcZQ |
 | **Run it yourself** | `npm install && npm run dev` (details in [How to run](#how-to-run)) |
 
 ## In 30 seconds
